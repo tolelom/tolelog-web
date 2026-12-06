@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@sentry/react": "^10.53.1",
-    "dompurify": "^3.4.18",
+    "dompurify": "^3.5.1",
     "highlight.js": "^11.12.0",
     "katex": "^0.19.1",
     "react": "^19.3.1",
