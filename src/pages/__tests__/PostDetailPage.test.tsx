@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import PostDetailPage from '../PostDetailPage';
+import { postPath } from '../../features/posts/slug';
 import { renderWithProviders } from '../../test-utils/renderWithProviders';
 import { makePost } from '../../test-utils/fixtures';
 import { POST_API, LIKE_API, COMMENT_API, SERIES_API } from '../../lib/api';
@@ -125,7 +126,7 @@ describe('PostDetailPage', () => {
                 <Route path="/post/:postId" element={<PostDetailPage />} />
                 <Route path="/" element={<HomeProbe />} />
             </Routes>,
-            { route: '/post/1' },
+            { route: postPath({ id: 1, title: '태그 글' }) },
         );
         fireEvent.click(await screen.findByRole('button', { name: '기초' }));
         expect(await screen.findByText(`홈 ?tag=${encodeURIComponent('기초')}`)).toBeInTheDocument();
