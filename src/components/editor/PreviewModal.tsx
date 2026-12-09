@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { renderMarkdown } from '../../features/markdown';
 import { useCopyCodeBlock } from '../../hooks/useCopyCodeBlock';
+import { useKatex } from '../../hooks/useKatex';
 import { splitTags } from '../../features/posts/tags';
 
 interface PreviewModalProps {
@@ -12,6 +13,7 @@ interface PreviewModalProps {
 
 export default function PreviewModal({ title, content, tags, onClose }: PreviewModalProps) {
     const contentRef = useRef<HTMLDivElement | null>(null);
+    const katex = useKatex();
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -47,7 +49,7 @@ export default function PreviewModal({ title, content, tags, onClose }: PreviewM
                 <div
                     ref={contentRef}
                     className="preview-body markdown-content md-body"
-                    dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }}
+                    dangerouslySetInnerHTML={{ __html: renderMarkdown(content, katex) }}
                 />
             </div>
         </div>

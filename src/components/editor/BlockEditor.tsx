@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useImperativeHandle, forwardRef } from 'react';
-import { parseBlocks, renderBlock, FORMAT_MARKS, SHORTCUT_FORMATS, formatImageLine, parseImageLine, withImageWidth } from '../../features/markdown';
+import { parseBlocks, renderBlock, FORMAT_MARKS, SHORTCUT_FORMATS, formatImageLine, parseImageLine, withImageWidth, type KatexRenderer } from '../../features/markdown';
+import { useKatex } from '../../hooks/useKatex';
 import { validateImageFile, compressImage, uploadImageToServer } from '../../features/images/imageUpload';
 import { useCopyCodeBlock } from '../../hooks/useCopyCodeBlock';
 import DOMPurify from 'dompurify';
@@ -35,6 +36,7 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
     const [isDragOver, setIsDragOver] = useState<boolean>(false);
     const [uploadError, setUploadError] = useState<string>('');
+    const katex = useKatex();
     const blocksRef = useRef<EditorBlock[]>(blocks);
     const blockElements = useRef<Record<number, BlockElement | null>>({});
     const containerRef = useRef<HTMLDivElement>(null);
@@ -282,7 +284,7 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
                             <div
                                 className="block-rendered md-body"
                                 onClick={() => setActiveIndex(index)}
-                                dangerouslySetInnerHTML={{ __html: sanitizedBlockHtml(block.raw) }}
+                                dangerouslySetInnerHTML={{ __html: sanitizedBlockHtml(block.raw, katex) }}
                             />
                         )}
                     </div>
@@ -369,9 +371,9 @@ function readAsDataUrl(file: Blob): Promise<string> {
     });
 }
 
-function sanitizedBlockHtml(raw: string): string {
+function sanitizedBlockHtml(raw: string, katex: KatexRenderer | null): string {
     if (raw.trim() === '') {
         return '<p class="block-empty-text">&nbsp;</p>';
     }
-    return DOMPurify.sanitize(parseBlocks(raw).map(renderBlock).join('\n'));
+    return DOMPurify.sanitize(parseBlocks(raw).map(block => renderBlock(block, katex)).join('\n'));
 }

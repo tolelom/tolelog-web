@@ -1,8 +1,13 @@
 import { escapeHtml } from './text';
-import { renderKatex } from './katex';
+import { renderMath, type KatexRenderer } from './katex';
 import { resolveContentImageUrl } from '../../lib/assetUrl';
 
-export function parseInlineWithRefs(text: string, refs: Set<string>): string {
+export interface RenderContext {
+    refs: Set<string>;
+    katex: KatexRenderer | null;
+}
+
+export function parseInlineIn(text: string, context: RenderContext): string {
     if (!text) return '';
 
     let result = '';
@@ -35,7 +40,7 @@ export function parseInlineWithRefs(text: string, refs: Set<string>): string {
             if (end !== -1 && text[end + 1] !== ':') {
                 const id = text.slice(i + 2, end);
                 if (id && /^[\w-]+$/.test(id)) {
-                    refs.add(id);
+                    context.refs.add(id);
                     result += `<sup class="footnote-ref"><a href="#fn-${escapeHtml(id)}" id="fnref-${escapeHtml(id)}">${escapeHtml(id)}</a></sup>`;
                     i = end + 1;
                     continue;
@@ -50,7 +55,7 @@ export function parseInlineWithRefs(text: string, refs: Set<string>): string {
                 if (urlEnd !== -1) {
                     const label = text.slice(i + 1, labelEnd);
                     const url = text.slice(labelEnd + 2, urlEnd);
-                    result += `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${parseInlineWithRefs(label, refs)}</a>`;
+                    result += `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${parseInlineIn(label, context)}</a>`;
                     i = urlEnd + 1;
                     continue;
                 }
@@ -71,7 +76,7 @@ export function parseInlineWithRefs(text: string, refs: Set<string>): string {
             const end = text.indexOf('$', i + 1);
             if (end !== -1 && end > i + 1) {
                 const expr = text.slice(i + 1, end);
-                result += renderKatex(expr, false);
+                result += renderMath(expr, false, context.katex);
                 i = end + 1;
                 continue;
             }
@@ -80,7 +85,7 @@ export function parseInlineWithRefs(text: string, refs: Set<string>): string {
         if (text[i] === '*' && text[i + 1] === '*') {
             const end = text.indexOf('**', i + 2);
             if (end !== -1) {
-                const inner = parseInlineWithRefs(text.slice(i + 2, end), refs);
+                const inner = parseInlineIn(text.slice(i + 2, end), context);
                 result += `<strong>${inner}</strong>`;
                 i = end + 2;
                 continue;
@@ -90,7 +95,7 @@ export function parseInlineWithRefs(text: string, refs: Set<string>): string {
         if (text[i] === '*' && text[i + 1] !== '*') {
             const end = text.indexOf('*', i + 1);
             if (end !== -1 && end > i + 1) {
-                const inner = parseInlineWithRefs(text.slice(i + 1, end), refs);
+                const inner = parseInlineIn(text.slice(i + 1, end), context);
                 result += `<em>${inner}</em>`;
                 i = end + 1;
                 continue;
@@ -100,7 +105,7 @@ export function parseInlineWithRefs(text: string, refs: Set<string>): string {
         if (text[i] === '~' && text[i + 1] === '~') {
             const end = text.indexOf('~~', i + 2);
             if (end !== -1) {
-                const inner = parseInlineWithRefs(text.slice(i + 2, end), refs);
+                const inner = parseInlineIn(text.slice(i + 2, end), context);
                 result += `<del>${inner}</del>`;
                 i = end + 2;
                 continue;
@@ -120,6 +125,6 @@ export function parseInlineWithRefs(text: string, refs: Set<string>): string {
     return result;
 }
 
-export function parseInline(text: string): string {
-    return parseInlineWithRefs(text, new Set());
+export function parseInline(text: string, katex: KatexRenderer | null): string {
+    return parseInlineIn(text, { refs: new Set(), katex });
 }

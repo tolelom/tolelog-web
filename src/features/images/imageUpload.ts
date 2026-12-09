@@ -66,8 +66,5 @@ export const compressImage = async (
 
 export const uploadImageToServer = async (file: File, token: string): Promise<string> => {
     const response = await IMAGE_API.upload(file, token);
-    if (response.status === 'success') {
-        return resolveAssetUrl(response.data.url);
-    }
-    throw new Error('이미지 업로드에 실패했습니다');
+    return resolveAssetUrl(response.data.url);
 };

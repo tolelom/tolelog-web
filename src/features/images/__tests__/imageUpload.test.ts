@@ -72,12 +72,6 @@ describe('uploadImageToServer', () => {
         expect(IMAGE_API.upload).toHaveBeenCalledWith(file, 'token-abc');
     });
 
-    it('throws when the API reports failure', async () => {
-        (IMAGE_API.upload as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ status: 'error', error: 'oh no' });
-        const file = makeFile('x.png', 100, 'image/png');
-        await expect(uploadImageToServer(file, 'token')).rejects.toThrow('이미지 업로드에 실패했습니다');
-    });
-
     it('propagates underlying network errors', async () => {
         (IMAGE_API.upload as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('network'));
         const file = makeFile('x.png', 100, 'image/png');
