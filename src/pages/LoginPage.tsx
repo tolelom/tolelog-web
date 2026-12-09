@@ -13,8 +13,6 @@ export default function LoginPage() {
         if (token) navigate('/', { replace: true });
     }, [token, navigate]);
 
-    if (token) return null;
-
     return (
         <div className="auth-page">
             <PageMeta title="로그인" noindex />
