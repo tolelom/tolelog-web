@@ -3,7 +3,7 @@ import { useParams, useNavigate, useLocation, useLoaderData, Link } from 'react-
 import { parsePostSlugId, postPath } from '../features/posts/slug';
 import { AuthContext } from '../context/AuthContext';
 import { POST_API } from '../lib/api';
-import { invalidateCache } from '../lib/api/cache';
+import { invalidatePostCaches } from '../lib/api/cache';
 import { renderMarkdown } from '../features/markdown';
 import { formatDateLong } from '../lib/format';
 import { Post, PostListItem } from '../types';
@@ -24,6 +24,7 @@ import SeriesNavigation from '../components/post/SeriesNavigation';
 import DeletePostModal from '../components/post/DeletePostModal';
 import { splitTags } from '../features/posts/tags';
 import { firstHttpImage, plainTextExcerpt } from '../features/posts/summary';
+import { errorMessage } from '../lib/errorMessage';
 import 'highlight.js/styles/atom-one-dark.css';
 import './PostDetailPage.css';
 
@@ -86,7 +87,7 @@ function PostDetail({ numericId }: { numericId: string | undefined }) {
                 }
             } catch (err: unknown) {
                 if (err instanceof Error && err.name === 'AbortError') return;
-                setError(err instanceof Error ? err.message : '글 로드에 실패했습니다.');
+                setError(errorMessage(err, '글 로드에 실패했습니다.'));
             } finally {
                 setIsLoading(false);
             }
@@ -116,8 +117,7 @@ function PostDetail({ numericId }: { numericId: string | undefined }) {
         try {
             const response = await POST_API.deletePost(numericId, token);
             if (response.status === 'success') {
-                invalidateCache('posts:');
-                invalidateCache('search:');
+                invalidatePostCaches();
                 toast.success('글을 삭제했습니다.');
                 navigate('/');
             } else {
@@ -127,7 +127,7 @@ function PostDetail({ numericId }: { numericId: string | undefined }) {
                 setDeleteConfirm(false);
             }
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : '글 삭제에 실패했습니다.';
+            const msg = errorMessage(err, '글 삭제에 실패했습니다.');
             setDeleteError(msg);
             toast.error(msg);
             setDeleteConfirm(false);

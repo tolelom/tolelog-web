@@ -6,6 +6,7 @@ import { AUTH_API } from '../lib/api';
 import PageMeta from '../components/PageMeta';
 import { isPasswordTooLong, PASSWORD_TOO_LONG_MESSAGE } from '../features/auth/validation';
 import { charCount, PASSWORD_MIN } from '../lib/api/limits';
+import { errorMessage } from '../lib/errorMessage';
 import './SettingsPage.css';
 
 export default function SettingsPage() {
@@ -63,7 +64,7 @@ export default function SettingsPage() {
             setConfirmPassword('');
             setFieldErrors({});
         } catch (err) {
-            const msg = err instanceof Error ? err.message : '비밀번호 변경에 실패했습니다';
+            const msg = errorMessage(err, '비밀번호 변경에 실패했습니다');
             setMessage({ type: 'error', text: msg });
             toast.error(msg);
         } finally {
@@ -81,7 +82,7 @@ export default function SettingsPage() {
             logout();
             navigate('/');
         } catch (err) {
-            const msg = err instanceof Error ? err.message : '계정 삭제에 실패했습니다';
+            const msg = errorMessage(err, '계정 삭제에 실패했습니다');
             setDeleteError(msg);
             toast.error(msg);
         } finally {

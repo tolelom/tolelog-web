@@ -8,6 +8,7 @@ import PageMeta from '../components/PageMeta';
 import { BreadcrumbJsonLd } from '../components/StructuredData';
 import { postPath } from '../features/posts/slug';
 import { useLatestRef } from '../hooks/useLatestRef';
+import { errorMessage } from '../lib/errorMessage';
 import './SeriesDetailPage.css';
 
 export default function SeriesDetailPage() {
@@ -33,7 +34,7 @@ export default function SeriesDetailPage() {
             }
         } catch (err: unknown) {
             if (err instanceof Error && err.name === 'AbortError') return;
-            setError(err instanceof Error ? err.message : '시리즈 로드에 실패했습니다.');
+            setError(errorMessage(err, '시리즈 로드에 실패했습니다.'));
         } finally {
             setIsLoading(false);
         }
@@ -54,7 +55,7 @@ export default function SeriesDetailPage() {
             await SERIES_API.removePost(seriesId, postId, token);
             await loadSeries();
         } catch (err: unknown) {
-            setActionError(err instanceof Error ? err.message : '글 제거에 실패했습니다.');
+            setActionError(errorMessage(err, '글 제거에 실패했습니다.'));
         }
     };
 
@@ -74,7 +75,7 @@ export default function SeriesDetailPage() {
         try {
             await SERIES_API.reorderPosts(seriesId, postIds, token);
         } catch (err: unknown) {
-            setActionError(err instanceof Error ? err.message : '순서 변경에 실패했습니다.');
+            setActionError(errorMessage(err, '순서 변경에 실패했습니다.'));
             await loadSeries();
         }
     };

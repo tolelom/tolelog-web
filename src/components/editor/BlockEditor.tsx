@@ -4,6 +4,7 @@ import { validateImageFile, compressImage, uploadImageToServer } from '../../fea
 import { useCopyCodeBlock } from '../../hooks/useCopyCodeBlock';
 import DOMPurify from 'dompurify';
 import ImageBlockEditor from './ImageBlockEditor';
+import { errorMessage } from '../../lib/errorMessage';
 import './BlockEditor.css';
 
 const BLOCK_SEPARATOR = '\n\n';
@@ -19,7 +20,6 @@ type BlockElement = HTMLTextAreaElement | HTMLDivElement;
 
 export interface BlockEditorHandle {
     wrapSelection: (before: string, after: string) => void;
-    getActiveTextarea: () => BlockElement | null;
 }
 
 export type InsertImage = (src: string, fileName: string) => void;
@@ -109,10 +109,7 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
         });
     }, [activeIndex, updateBlock]);
 
-    useImperativeHandle(ref, () => ({
-        wrapSelection,
-        getActiveTextarea: () => activeIndex !== null ? blockElements.current[activeIndex] ?? null : null,
-    }), [wrapSelection, activeIndex]);
+    useImperativeHandle(ref, () => ({ wrapSelection }), [wrapSelection]);
 
     // 비어 있는 마지막 블록이 있으면 그 블록을, 없으면 새 블록을 연다.
     const handleEmptyAreaClick = () => {
@@ -273,7 +270,7 @@ const BlockEditor = forwardRef<BlockEditorHandle, BlockEditorProps>(function Blo
                     reader.readAsDataURL(compressed);
                 }
             } catch (err: unknown) {
-                const message = err instanceof Error ? err.message : '이미지 업로드 실패';
+                const message = errorMessage(err, '이미지 업로드 실패');
                 setUploadError('이미지 업로드 실패: ' + message);
             }
         }

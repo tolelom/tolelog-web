@@ -38,7 +38,7 @@ vi.mock('../../lib/api', () => ({
 }));
 
 vi.mock('../../lib/api/cache', () => ({
-    invalidateCache: vi.fn(),
+    invalidatePostCaches: vi.fn(),
 }));
 
 // vite-react-ssg 의 Head 는 HelmetProvider 컨텍스트가 필요하므로 테스트에서는 children 만 렌더

@@ -12,6 +12,7 @@ import { splitTags } from '../features/posts/tags';
 import ProfileSeriesSection from '../components/profile/ProfileSeriesSection';
 import ProfilePostList from '../components/profile/ProfilePostList';
 import { useLatestRef } from '../hooks/useLatestRef';
+import { errorMessage } from '../lib/errorMessage';
 import './UserProfilePage.css';
 
 const PAGE_SIZE = 10;
@@ -86,7 +87,7 @@ export default function UserProfilePage() {
             setGlobalAvatarUrl(newAvatarUrl);
             toast.success('프로필 이미지를 변경했습니다.');
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : '프로필 이미지 업로드에 실패했습니다';
+            const msg = errorMessage(err, '프로필 이미지 업로드에 실패했습니다');
             setAvatarError(msg);
             toast.error(msg);
         } finally {

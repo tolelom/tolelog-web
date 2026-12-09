@@ -3,6 +3,7 @@ import type { Series } from '../../types';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { useModalKeyboard } from '../../hooks/useModalKeyboard';
 import { SERIES_DESCRIPTION_MAX, SERIES_TITLE_MAX } from '../../lib/api/limits';
+import { errorMessage } from '../../lib/errorMessage';
 import './SeriesFormModal.css';
 
 interface SeriesFormModalProps {
@@ -40,7 +41,7 @@ export default function SeriesFormModal({ series, onSubmit, onClose }: SeriesFor
         try {
             await onSubmit(trimmedTitle, description.trim());
         } catch (err: unknown) {
-            setError(err instanceof Error ? err.message : '저장에 실패했습니다.');
+            setError(errorMessage(err, '저장에 실패했습니다.'));
             setIsSubmitting(false);
         }
     };

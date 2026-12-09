@@ -2,6 +2,7 @@ import React, { useRef, useState, useContext } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import { validateImageFile, compressImage, uploadImageToServer } from '../../features/images/imageUpload';
 import { captureException } from '../../lib/errorReporting';
+import { errorMessage } from '../../lib/errorMessage';
 import './ImageUploadButton.css';
 
 interface ImageUploadButtonProps {
@@ -46,7 +47,7 @@ export default function ImageUploadButton({ onImageInsert }: ImageUploadButtonPr
                 fileInputRef.current.value = '';
             }
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : '이미지 업로드 중 오류가 발생했습니다.';
+            const message = errorMessage(err, '이미지 업로드 중 오류가 발생했습니다.');
             setError(message);
             captureException(err, { source: 'ImageUploadButton' });
         } finally {

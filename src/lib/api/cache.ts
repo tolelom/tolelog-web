@@ -28,6 +28,11 @@ export function invalidateCache(keyPrefix: string): void {
     }
 }
 
+export function invalidatePostCaches(): void {
+    invalidateCache('posts:');
+    invalidateCache('search:');
+}
+
 export function clearCache(): void {
     cache.clear();
 }
