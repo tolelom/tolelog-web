@@ -1,18 +1,42 @@
-import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { ThemeContext, type Theme } from './ThemeContext';
 import { STORAGE_KEYS } from '../lib/constants';
+import { useHydrated } from '../hooks/useHydrated';
 
-const isBrowser = typeof window !== 'undefined';
+const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
+const themeListeners = new Set<() => void>();
 
-// SSG 와 하이드레이션 첫 렌더는 'light'로 같게 두고, 마운트 뒤 localStorage / prefers-color-scheme 으로 보정한다.
-// 첫 페인트의 색은 index.html 인라인 스크립트가 data-theme 을 미리 세팅해 맞춘다.
-function resolveInitialTheme(): Theme {
-    if (!isBrowser) return 'light';
+function readChosenTheme(): Theme | null {
     try {
         const saved = localStorage.getItem(STORAGE_KEYS.THEME);
-        if (saved === 'dark' || saved === 'light') return saved;
-    } catch { /* 저장소를 못 쓰는 환경이면 시스템 설정을 따른다 */ }
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        return saved === 'dark' || saved === 'light' ? saved : null;
+    } catch {
+        return null;
+    }
+}
+
+function readTheme(): Theme {
+    return readChosenTheme() ?? (window.matchMedia?.(DARK_SCHEME_QUERY).matches ? 'dark' : 'light');
+}
+
+function subscribeTheme(onChange: () => void): () => void {
+    const systemScheme = window.matchMedia?.(DARK_SCHEME_QUERY);
+    themeListeners.add(onChange);
+    window.addEventListener('storage', onChange);
+    systemScheme?.addEventListener('change', onChange);
+    return () => {
+        themeListeners.delete(onChange);
+        window.removeEventListener('storage', onChange);
+        systemScheme?.removeEventListener('change', onChange);
+    };
+}
+
+function chooseTheme(theme: Theme): void {
+    try {
+        localStorage.setItem(STORAGE_KEYS.THEME, theme);
+    } finally {
+        themeListeners.forEach(onChange => onChange());
+    }
 }
 
 interface ThemeProviderProps {
@@ -20,23 +44,14 @@ interface ThemeProviderProps {
 }
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
-    const [theme, setTheme] = useState<Theme>('light');
-    const [resolved, setResolved] = useState(false);
+    const theme = useSyncExternalStore<Theme>(subscribeTheme, readTheme, () => 'light');
+    const hydrated = useHydrated();
 
     useEffect(() => {
-        setTheme(resolveInitialTheme());
-        setResolved(true);
-    }, []);
+        if (hydrated) document.documentElement.setAttribute('data-theme', theme);
+    }, [hydrated, theme]);
 
-    useEffect(() => {
-        if (!isBrowser || !resolved) return;
-        document.documentElement.setAttribute('data-theme', theme);
-        try { localStorage.setItem(STORAGE_KEYS.THEME, theme); } catch { /* 저장하지 못해도 이번 방문에는 적용된다 */ }
-    }, [theme, resolved]);
-
-    const toggleTheme = useCallback(() => {
-        setTheme(prev => prev === 'light' ? 'dark' : 'light');
-    }, []);
+    const toggleTheme = () => chooseTheme(theme === 'light' ? 'dark' : 'light');
 
     return (
         <ThemeContext.Provider value={{ theme, toggleTheme }}>
