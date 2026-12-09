@@ -1,14 +1,16 @@
 import { useCallback, useState } from 'react';
 import { LIKE_API } from '../lib/api';
 import { useBackgroundData, type BackgroundLoad } from './useBackgroundData';
+import { useViewer } from './useViewer';
 import { notify } from '../lib/notify';
 import { errorMessage } from '../lib/errorMessage';
 import type { LikeStatus, LikeToggle } from '../types';
 
-export function useLike(postId: string | undefined, token: string | null, initialLikeCount: number) {
+export function useLike(postId: string | undefined, initialLikeCount: number) {
+    const viewer = useViewer();
     const loadStatus = useCallback<BackgroundLoad<LikeStatus>>(
-        signal => postId && token ? LIKE_API.getStatus(postId, { signal, token }) : null,
-        [postId, token],
+        signal => postId && viewer.id ? LIKE_API.getStatus(postId, { signal, token: viewer.token() }) : null,
+        [postId, viewer],
     );
     const status = useBackgroundData(loadStatus, 'like status');
     const [toggled, setToggled] = useState<LikeToggle | null>(null);
@@ -17,6 +19,7 @@ export function useLike(postId: string | undefined, token: string | null, initia
     const likeCount = toggled?.like_count ?? initialLikeCount;
 
     const handleLike = async () => {
+        const token = viewer.token();
         if (!token || !postId || likeLoading) return;
         setLikeLoading(true);
         try {

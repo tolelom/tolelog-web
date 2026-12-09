@@ -59,8 +59,8 @@ export const POST_API = {
         return request(`/api/v1/posts/${postId}`, { method: 'DELETE', auth: 'required', token });
     },
 
-    getDrafts: async (token: string): Promise<SuccessResponse<PostListItem[]>> => {
-        return request('/api/v1/drafts', { auth: 'required', token });
+    getDrafts: async (token: string, { signal }: { signal?: AbortSignal } = {}): Promise<SuccessResponse<PostListItem[]>> => {
+        return request('/api/v1/drafts', { auth: 'required', token, signal });
     },
 
     createDraft: async (title: string, content: string, tags: string, token: string): Promise<SuccessResponse<Post>> => {

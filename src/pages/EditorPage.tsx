@@ -6,7 +6,7 @@ import { STORAGE_KEYS } from '../lib/constants';
 import { invalidatePostCaches } from '../lib/api/cache';
 import { errorMessage } from '../lib/errorMessage';
 import { postLimitError } from '../features/posts/validation';
-import { useAutoSave, type SaveStatus, type PostFormData, type DraftData } from '../hooks/useAutoSave';
+import { useAutoSave, readStoredDraft, type SaveStatus, type PostFormData, type DraftData } from '../hooks/useAutoSave';
 import { useToast } from '../hooks/useToast';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useKatexReady } from '../hooks/useKatexReady';
@@ -44,7 +44,9 @@ export default function EditorPage() {
 
 function PostEditor({ postId }: { postId: string | undefined }) {
     const navigate = useNavigate();
-    const { token, userId } = useContext(AuthContext);
+    const { token } = useContext(AuthContext);
+    const isEditMode = !!postId;
+    const draftKey = isEditMode ? `${STORAGE_KEYS.DRAFT_EDIT}:${postId}` : STORAGE_KEYS.DRAFT;
     const viewer = useViewer();
     const { toast } = useToast();
     const imageInsertRef = useRef<InsertImage | null>(null);
@@ -54,29 +56,26 @@ function PostEditor({ postId }: { postId: string | undefined }) {
     const [isSaving, setIsSaving] = useState<boolean>(false);
     const [isLoading, setIsLoading] = useState<boolean>(!!postId);
     const [error, setError] = useState<string>('');
-    const [showRestorePrompt, setShowRestorePrompt] = useState<boolean>(false);
-    const [draftInfo, setDraftInfo] = useState<DraftData | null>(null);
+    const [draftOffer, setDraftOffer] = useState<DraftData | null>(() => isEditMode ? null : readStoredDraft(draftKey));
     const [selectedSeriesId, setSelectedSeriesId] = useState<string>('');
     const [loadedSeriesId, setLoadedSeriesId] = useState<string>('');
     const [showPreview, setShowPreview] = useState<boolean>(false);
-    const isEditMode = !!postId;
     const [loadedStatus, setLoadedStatus] = useState<string | undefined>(undefined);
     const isEditingDraft = isEditMode && loadedStatus === 'draft';
 
-    useReturnFocus(showRestorePrompt);
+    useReturnFocus(draftOffer !== null);
     useReturnFocus(showPreview);
     useKatexReady();
 
     const loadUserSeries = useCallback<BackgroundLoad<Series[]>>(
-        signal => userId ? SERIES_API.getUserSeries(userId, { signal, token }) : null,
-        [userId, token],
+        signal => viewer.id ? SERIES_API.getUserSeries(viewer.id, { signal, token: viewer.token() }) : null,
+        [viewer],
     );
     const userSeries = useBackgroundData(loadUserSeries, 'editor series') ?? [];
 
     const { serverSaveOptions, beginPublish, cancelPublish } = useServerDraft(token, !isEditMode);
 
-    const draftKey = isEditMode ? `${STORAGE_KEYS.DRAFT_EDIT}:${postId}` : STORAGE_KEYS.DRAFT;
-    const { saveStatus, loadDraft, clearDraft, hasDraft, getFormattedSaveTime } = useAutoSave(formData, draftKey, serverSaveOptions, baseline);
+    const { saveStatus, loadDraft, clearDraft, getFormattedSaveTime } = useAutoSave(formData, draftKey, serverSaveOptions, baseline);
 
     useEffect(() => {
         const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
@@ -89,11 +88,7 @@ function PostEditor({ postId }: { postId: string | undefined }) {
     }, [formData.title, formData.content]);
 
     useEffect(() => {
-        const offerDraftRestore = () => {
-            if (!hasDraft()) return;
-            setDraftInfo(loadDraft());
-            setShowRestorePrompt(true);
-        };
+        if (!postId) return;
         const showPost = (post: Post) => {
             if (viewer.id && post.user_id !== viewer.id) {
                 navigate(postPath(post), { replace: true });
@@ -108,16 +103,10 @@ function PostEditor({ postId }: { postId: string | undefined }) {
                 setSelectedSeriesId(seriesId);
                 setLoadedSeriesId(seriesId);
             }
-            offerDraftRestore();
+            setDraftOffer(loadDraft());
         };
 
-        if (!postId) {
-            offerDraftRestore();
-            setIsLoading(false);
-            return;
-        }
         const controller = new AbortController();
-        setIsLoading(true);
         POST_API.getPost(postId, { signal: controller.signal, token: viewer.token() })
             .then(response => {
                 if (response.status === 'success') showPost(response.data);
@@ -129,17 +118,16 @@ function PostEditor({ postId }: { postId: string | undefined }) {
             })
             .finally(() => setIsLoading(false));
         return () => controller.abort();
-    }, [postId, hasDraft, loadDraft, navigate, viewer]);
+    }, [postId, loadDraft, navigate, viewer]);
 
     const handleRestoreDraft = () => {
-        if (draftInfo) setFormData(toFormData(draftInfo));
-        setShowRestorePrompt(false);
+        if (draftOffer) setFormData(toFormData(draftOffer));
+        setDraftOffer(null);
     };
 
     const handleDiscardDraft = () => {
         clearDraft();
-        setShowRestorePrompt(false);
-        setDraftInfo(null);
+        setDraftOffer(null);
     };
 
     const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -274,7 +262,7 @@ function PostEditor({ postId }: { postId: string | undefined }) {
     return (
         <div className="editor-page">
             <PageMeta title={isEditMode ? '글 수정' : '새 글 작성'} noindex />
-            {showRestorePrompt && draftInfo && (
+            {draftOffer && (
                 <DraftRestorePrompt
                     isEditMode={isEditMode}
                     savedAgo={getFormattedSaveTime()}

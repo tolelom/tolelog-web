@@ -55,8 +55,8 @@ function PostDetail({ numericId }: { numericId: string | undefined }) {
     const contentRef = useRef<HTMLDivElement | null>(null);
 
     const { toc, activeTocId, mobileTocOpen, setMobileTocOpen } = useTOC(post?.content ?? null);
-    const { seriesNav, seriesTocOpen, seriesDetail, toggleSeriesToc } = useSeriesNav(numericId, token ?? undefined);
-    const { liked, likeCount, likeLoading, handleLike } = useLike(numericId, token, post?.like_count || 0);
+    const { seriesNav, seriesTocOpen, seriesDetail, toggleSeriesToc } = useSeriesNav(numericId);
+    const { liked, likeCount, likeLoading, handleLike } = useLike(numericId, post?.like_count || 0);
     const { toast } = useToast();
 
     useReturnFocus(deleteConfirm);

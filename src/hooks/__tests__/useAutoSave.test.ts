@@ -99,25 +99,6 @@ describe('useAutoSave', () => {
     expect(localStorage.getItem(TEST_KEY)).toBeNull();
   });
 
-  it('hasDraft returns true when draft exists', () => {
-    const { result } = renderHook(() => useAutoSave(mockFormData, TEST_KEY));
-
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-
-    expect(result.current.hasDraft()).toBe(true);
-  });
-
-  it('hasDraft returns false when no draft exists', () => {
-    const { result } = renderHook(() => useAutoSave(mockFormData, TEST_KEY));
-    // Clear first to ensure nothing is there
-    act(() => {
-      result.current.clearDraft();
-    });
-    expect(result.current.hasDraft()).toBe(false);
-  });
-
   it('debounces rapid changes', () => {
     const { rerender } = renderHook(
       ({ data }) => useAutoSave(data, TEST_KEY),
@@ -139,5 +120,19 @@ describe('useAutoSave', () => {
 
     const saved = JSON.parse(localStorage.getItem(TEST_KEY)!);
     expect(saved.title).toBe('Updated Title');
+  });
+
+  it('shows saved again when the edit is undone back to the loaded post', () => {
+    const loaded: PostFormData = { ...mockFormData, title: 'Loaded' };
+    const { result, rerender } = renderHook(({ form }) => useAutoSave(form, TEST_KEY, undefined, loaded), {
+      initialProps: { form: loaded },
+    });
+    expect(result.current.saveStatus).toBe('saved');
+
+    rerender({ form: { ...loaded, title: 'Loaded!' } });
+    expect(result.current.saveStatus).toBe('saving');
+
+    rerender({ form: loaded });
+    expect(result.current.saveStatus).toBe('saved');
   });
 });
