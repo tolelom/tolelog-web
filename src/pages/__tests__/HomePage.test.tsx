@@ -106,6 +106,12 @@ describe('HomePage', () => {
         expect(screen.getByText('가비지', { selector: 'strong' })).toBeInTheDocument();
     });
 
+    it('검색 결과 페이지는 내용이 얇아 검색 엔진 색인에서 뺀다', async () => {
+        renderWithProviders(<HomePage />, { route: '/?q=가비지' });
+        await screen.findByText("'가비지' 검색 결과가 없습니다.");
+        expect(document.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex,nofollow');
+    });
+
     it('검색어 끝의 공백을 지우지 않아 여러 단어를 이어 칠 수 있다', async () => {
         renderWithProviders(<HomePage />);
         await screen.findByText('아직 작성된 글이 없습니다.');

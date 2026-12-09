@@ -1,4 +1,4 @@
-import { useState, useContext, useEffect, useRef, ChangeEvent } from 'react';
+import { useState, useContext, useEffect, useRef, useCallback, ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { POST_API, SERIES_API } from '../lib/api';
@@ -12,6 +12,8 @@ import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useKatexReady } from '../hooks/useKatexReady';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { useServerDraft } from '../hooks/useServerDraft';
+import { useBackgroundData, type BackgroundLoad } from '../hooks/useBackgroundData';
+import { isAbortError } from '../lib/isAbortError';
 import PageMeta from '../components/PageMeta';
 import { postPath } from '../features/posts/slug';
 import BlockEditor, { type BlockEditorHandle, type InsertImage } from '../components/editor/BlockEditor';
@@ -54,7 +56,6 @@ function PostEditor({ postId }: { postId: string | undefined }) {
     const [error, setError] = useState<string>('');
     const [showRestorePrompt, setShowRestorePrompt] = useState<boolean>(false);
     const [draftInfo, setDraftInfo] = useState<DraftData | null>(null);
-    const [userSeries, setUserSeries] = useState<Series[]>([]);
     const [selectedSeriesId, setSelectedSeriesId] = useState<string>('');
     const [loadedSeriesId, setLoadedSeriesId] = useState<string>('');
     const [showPreview, setShowPreview] = useState<boolean>(false);
@@ -66,14 +67,11 @@ function PostEditor({ postId }: { postId: string | undefined }) {
     useReturnFocus(showPreview);
     useKatexReady();
 
-    useEffect(() => {
-        if (!userId) return;
-        const controller = new AbortController();
-        SERIES_API.getUserSeries(userId, { signal: controller.signal, token })
-            .then(response => { if (response.status === 'success') setUserSeries(response.data || []); })
-            .catch((err) => console.warn('editor: failed to load user series:', err));
-        return () => controller.abort();
-    }, [userId, token]);
+    const loadUserSeries = useCallback<BackgroundLoad<Series[]>>(
+        signal => userId ? SERIES_API.getUserSeries(userId, { signal, token }) : null,
+        [userId, token],
+    );
+    const userSeries = useBackgroundData(loadUserSeries, 'editor series') ?? [];
 
     const { serverSaveOptions, beginPublish, cancelPublish } = useServerDraft(token, !isEditMode);
 
@@ -126,7 +124,7 @@ function PostEditor({ postId }: { postId: string | undefined }) {
                 else setError('글을 불러올 수 없습니다.');
             })
             .catch((err: unknown) => {
-                if (err instanceof Error && err.name === 'AbortError') return;
+                if (isAbortError(err)) return;
                 setError(errorMessage(err, '글 불러오기에 실패했습니다.'));
             })
             .finally(() => setIsLoading(false));

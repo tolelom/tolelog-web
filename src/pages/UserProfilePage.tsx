@@ -13,6 +13,7 @@ import ProfileSeriesSection from '../components/profile/ProfileSeriesSection';
 import ProfilePostList from '../components/profile/ProfilePostList';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { errorMessage } from '../lib/errorMessage';
+import { isAbortError } from '../lib/isAbortError';
 import './UserProfilePage.css';
 
 const PAGE_SIZE = 10;
@@ -144,9 +145,9 @@ export default function UserProfilePage() {
                 }
                 setHasMore(more);
             })
-            .catch((err: Error) => {
-                if (err.name === 'AbortError') return;
-                setError(err.message);
+            .catch((err: unknown) => {
+                if (isAbortError(err)) return;
+                setError(errorMessage(err, '프로필을 불러오지 못했습니다.'));
             })
             .finally(() => {
                 if (!controller.signal.aborted) setLoading(false);

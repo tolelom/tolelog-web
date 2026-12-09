@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { POST_API, SERIES_API, TAG_API, USER_API, type TagInfo } from '../lib/api';
 import { BLOG_OWNER_ID } from '../lib/constants';
 import { resolveAssetUrl } from '../lib/assetUrl';
@@ -12,12 +12,17 @@ import HomePostCard from '../components/home/HomePostCard';
 import { listSearchParams, parsePageParam, parsePostListPage } from '../features/posts/list';
 import { BlogJsonLd } from '../components/StructuredData';
 import { useLatestRef } from '../hooks/useLatestRef';
+import { useBackgroundData, type BackgroundLoad } from '../hooks/useBackgroundData';
+import { isAbortError } from '../lib/isAbortError';
+import { errorMessage } from '../lib/errorMessage';
 import './HomePage.css';
 
 const PAGE_SIZE = 10;
-// 백엔드 검색은 두 글자 이상만 받는다.
 const SEARCH_DEBOUNCE_MS = 300;
 const POPULAR_TAG_COUNT = 15;
+
+const loadOwnerProfile: BackgroundLoad<User> = signal => USER_API.getProfile(BLOG_OWNER_ID, { signal });
+const loadTags: BackgroundLoad<TagInfo[]> = signal => TAG_API.getTags({ signal });
 
 export default function HomePage() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -31,9 +36,6 @@ export default function HomePage() {
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
     const [fetchKey, setFetchKey] = useState<number>(0);
-    const [seriesList, setSeriesList] = useState<Series[]>([]);
-    const [ownerProfile, setOwnerProfile] = useState<User | null>(null);
-    const [popularTags, setPopularTags] = useState<TagInfo[]>([]);
 
     const metaTitle = searchQuery
         ? `"${searchQuery}" 검색 결과`
@@ -50,38 +52,20 @@ export default function HomePage() {
         : page > 1
         ? `/?page=${page}`
         : '/';
-    // 검색 결과 페이지는 내용이 겹치고 얇아 색인하지 않는다.
     const noindex = !!searchQuery;
 
     const isPlainHome = page === 1 && !tag && !searchQuery;
 
-    useEffect(() => {
-        if (!isPlainHome) { setSeriesList([]); return; }
-        const controller = new AbortController();
-        SERIES_API.getUserSeries(BLOG_OWNER_ID, { signal: controller.signal })
-            .then(res => { if (res.status === 'success') setSeriesList(res.data || []); })
-            .catch((err) => console.warn('home: failed to load series:', err));
-        return () => controller.abort();
-    }, [isPlainHome]);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        USER_API.getProfile(BLOG_OWNER_ID, { signal: controller.signal })
-            .then(res => { if (res.status === 'success') setOwnerProfile(res.data); })
-            .catch((err) => console.warn('home: failed to load profile:', err));
-        return () => controller.abort();
-    }, []);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        TAG_API.getTags({ signal: controller.signal })
-            .then(res => { if (res.status === 'success') setPopularTags((res.data || []).slice(0, POPULAR_TAG_COUNT)); })
-            .catch((err) => console.warn('home: failed to load tags:', err));
-        return () => controller.abort();
-    }, []);
+    const loadSeries = useCallback<BackgroundLoad<Series[]>>(
+        signal => isPlainHome ? SERIES_API.getUserSeries(BLOG_OWNER_ID, { signal }) : null,
+        [isPlainHome],
+    );
+    const seriesList = useBackgroundData(loadSeries, 'home series') ?? [];
+    const ownerProfile = useBackgroundData(loadOwnerProfile, 'home profile');
+    const popularTags = (useBackgroundData(loadTags, 'home tags') ?? []).slice(0, POPULAR_TAG_COUNT);
 
     const trimmedSearch = searchInput.trim();
-    const ownQueryRef = useRef(searchQuery);
+    const queryFromInputRef = useRef(searchQuery);
     const searchLength = charCount(trimmedSearch);
     const searchTooShort = searchLength > 0 && searchLength < SEARCH_QUERY_MIN;
     const searchTooLong = searchLength > SEARCH_QUERY_MAX;
@@ -92,13 +76,13 @@ export default function HomePage() {
         const length = charCount(trimmedSearch);
         if (length > SEARCH_QUERY_MAX) return;
         const timer = setTimeout(() => {
-            const nextQ = length >= SEARCH_QUERY_MIN ? trimmedSearch : '';
-            if (nextQ !== searchQueryRef.current) {
-                ownQueryRef.current = nextQ;
-                setSearchParams(prev => {
-                    const next = new URLSearchParams(prev);
-                    if (nextQ) {
-                        next.set('q', nextQ);
+            const nextQuery = length >= SEARCH_QUERY_MIN ? trimmedSearch : '';
+            if (nextQuery !== searchQueryRef.current) {
+                queryFromInputRef.current = nextQuery;
+                setSearchParams(previous => {
+                    const next = new URLSearchParams(previous);
+                    if (nextQuery) {
+                        next.set('q', nextQuery);
                     } else {
                         next.delete('q');
                     }
@@ -110,17 +94,16 @@ export default function HomePage() {
         return () => clearTimeout(timer);
     }, [trimmedSearch, setSearchParams, searchQueryRef]);
 
-    // 주소의 q 가 밖에서 바뀌면(뒤로 가기, 검색 지우기 등) 입력창을 맞춘다. 입력창이 바꾼 q 면 사용자가 친 그대로 둔다.
     useEffect(() => {
-        if (searchQuery === ownQueryRef.current) return;
-        ownQueryRef.current = searchQuery;
+        if (searchQuery === queryFromInputRef.current) return;
+        queryFromInputRef.current = searchQuery;
         setSearchInput(searchQuery);
     }, [searchQuery]);
 
     const clearSearch = () => {
         setSearchInput('');
-        setSearchParams(prev => {
-            const next = new URLSearchParams(prev);
+        setSearchParams(previous => {
+            const next = new URLSearchParams(previous);
             next.delete('q');
             next.delete('page');
             return next;
@@ -140,16 +123,16 @@ export default function HomePage() {
         );
 
         fetchPromise
-            .then((res) => {
-                const { posts: list, pagination, hasMore: more } = parsePostListPage(res.data, page, PAGE_SIZE);
-                setPosts(list);
-                if (pagination) setTotalPages(pagination.total_pages || 0);
-                setHasMore(more);
+            .then((response) => {
+                const listPage = parsePostListPage(response.data, page, PAGE_SIZE);
+                setPosts(listPage.posts);
+                if (listPage.pagination) setTotalPages(listPage.pagination.total_pages || 0);
+                setHasMore(listPage.hasMore);
                 window.scrollTo(0, 0);
             })
-            .catch((err: Error) => {
-                if (err.name === 'AbortError') return;
-                setError(err.message);
+            .catch((err: unknown) => {
+                if (isAbortError(err)) return;
+                setError(errorMessage(err, '글 목록을 불러오지 못했습니다.'));
             })
             .finally(() => {
                 if (!controller.signal.aborted) setLoading(false);
@@ -197,15 +180,15 @@ export default function HomePage() {
                 <div className="home-popular-tags">
                     <h2 className="home-popular-tags-heading">인기 태그</h2>
                     <div className="home-popular-tags-list">
-                        {popularTags.map(t => (
+                        {popularTags.map(popularTag => (
                             <button
-                                key={t.name}
+                                key={popularTag.name}
                                 type="button"
                                 className="home-popular-tag"
-                                onClick={() => setSearchParams({ tag: t.name })}
-                                aria-label={`${t.name} 태그로 필터링 (${t.count}개)`}
+                                onClick={() => setSearchParams({ tag: popularTag.name })}
+                                aria-label={`${popularTag.name} 태그로 필터링 (${popularTag.count}개)`}
                             >
-                                {t.name} <span className="home-popular-tag-count">{t.count}</span>
+                                {popularTag.name} <span className="home-popular-tag-count">{popularTag.count}</span>
                             </button>
                         ))}
                     </div>
@@ -218,7 +201,7 @@ export default function HomePage() {
                     className="home-search-input"
                     placeholder="글 검색..."
                     value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
+                    onChange={(event) => setSearchInput(event.target.value)}
                 />
                 {searchTooShort && (
                     <p className="home-search-hint">두 글자 이상 입력해 주세요.</p>
@@ -235,10 +218,10 @@ export default function HomePage() {
                 <div className="home-series-section">
                     <h2 className="home-series-heading">시리즈</h2>
                     <div className="home-series-list">
-                        {seriesList.map(s => (
-                            <Link key={s.id} to={`/series/${s.id}`} className="home-series-card">
-                                <span className="home-series-title">{s.title}</span>
-                                <span className="home-series-count">{s.post_count}편</span>
+                        {seriesList.map(series => (
+                            <Link key={series.id} to={`/series/${series.id}`} className="home-series-card">
+                                <span className="home-series-title">{series.title}</span>
+                                <span className="home-series-count">{series.post_count}편</span>
                             </Link>
                         ))}
                     </div>
@@ -248,8 +231,8 @@ export default function HomePage() {
             <div className="home-post-list">
                 {loading && (
                     <div className="home-skeleton-list">
-                        {Array.from({ length: 4 }).map((_, i) => (
-                            <div key={i} className="skeleton-card">
+                        {Array.from({ length: 4 }).map((_, index) => (
+                            <div key={index} className="skeleton-card">
                                 <div className="skeleton skeleton-text-lg skeleton-w-70p" />
                                 <div className="skeleton-meta-row">
                                     <div className="skeleton skeleton-text-sm skeleton-w-60" />
@@ -265,7 +248,7 @@ export default function HomePage() {
                 {error && (
                     <div className="home-status home-error">
                         <p>오류가 발생했습니다: {error}</p>
-                        <button className="home-retry-btn" onClick={() => setFetchKey((k: number) => k + 1)}>
+                        <button className="home-retry-btn" onClick={() => setFetchKey(key => key + 1)}>
                             다시 시도
                         </button>
                     </div>
@@ -296,7 +279,7 @@ export default function HomePage() {
                         key={post.id}
                         post={post}
                         activeTag={tag}
-                        onTagClick={(t) => setSearchParams(tag === t ? {} : { tag: t })}
+                        onTagClick={(clickedTag) => setSearchParams(tag === clickedTag ? {} : { tag: clickedTag })}
                     />
                 ))}
 

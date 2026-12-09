@@ -8,6 +8,7 @@ import { formatDate } from '../../lib/format';
 import { COMMENT_MAX } from '../../lib/api/limits';
 import type { Comment } from '../../types';
 import { errorMessage } from '../../lib/errorMessage';
+import { isAbortError } from '../../lib/isAbortError';
 import './CommentSection.css';
 
 interface CommentSectionProps {
@@ -33,7 +34,7 @@ export default memo(function CommentSection({ postId }: CommentSectionProps) {
                 setTotal(response.data.total);
             }
         } catch (err: unknown) {
-            if (err instanceof Error && err.name === 'AbortError') return;
+            if (isAbortError(err)) return;
             // "댓글 없음"과 구분되도록 실패는 재시도 버튼과 함께 목록 자리에 보인다.
             setLoadError(errorMessage(err, '댓글을 불러오지 못했습니다.'));
         }

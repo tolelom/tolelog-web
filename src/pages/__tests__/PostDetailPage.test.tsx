@@ -76,6 +76,14 @@ describe('PostDetailPage', () => {
         expect(btn).toBeDisabled();
     });
 
+    it('이미 좋아요한 글이면 좋아요 취소 버튼과 글의 좋아요 수를 보여 준다', async () => {
+        mockGetPost.mockResolvedValueOnce({ status: 'success', data: makePost({ like_count: 3 }) });
+        mockGetStatus.mockResolvedValueOnce({ status: 'success', data: { liked: true } });
+        renderWithProviders(<PostDetailPage />, { authValue: { token: 'T', userId: 99 } });
+        const button = await screen.findByTitle('좋아요 취소');
+        expect(button).toHaveTextContent('3');
+    });
+
     it('좋아요 클릭 시 LIKE_API.toggle이 호출되고 count/liked가 업데이트된다', async () => {
         mockGetPost.mockResolvedValueOnce({
             status: 'success',
