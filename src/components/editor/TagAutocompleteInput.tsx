@@ -4,6 +4,7 @@ import { useBackgroundData, type BackgroundLoad } from '../../hooks/useBackgroun
 import { splitTags } from '../../features/posts/tags';
 
 const loadTags: BackgroundLoad<TagInfo[]> = signal => TAG_API.getTags({ signal });
+const NO_TAGS: TagInfo[] = [];
 
 interface TagAutocompleteInputProps {
     value: string;
@@ -11,7 +12,7 @@ interface TagAutocompleteInputProps {
 }
 
 export default function TagAutocompleteInput({ value, onChange }: TagAutocompleteInputProps) {
-    const allTags = useBackgroundData(loadTags, 'tag autocomplete') ?? [];
+    const allTags = useBackgroundData(loadTags, 'tag autocomplete') ?? NO_TAGS;
     const [tagSuggestions, setTagSuggestions] = useState<TagInfo[]>([]);
     const [showDropdown, setShowDropdown] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);

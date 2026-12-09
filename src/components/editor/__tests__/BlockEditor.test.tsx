@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, act, waitFor } from '@testing-library/react';
-import { StrictMode, useRef } from 'react';
+import { StrictMode, createRef } from 'react';
 import BlockEditor, { type BlockEditorHandle, type InsertImage } from '../BlockEditor';
 
 vi.mock('../../../features/images/imageUpload', () => ({
@@ -12,15 +12,13 @@ vi.mock('../../../features/images/imageUpload', () => ({
 function Harness({
     content,
     onChange,
-    expose,
+    editorRef,
 }: {
     content: string;
     onChange: (v: string) => void;
-    expose?: (ref: React.RefObject<BlockEditorHandle | null>) => void;
+    editorRef?: React.Ref<BlockEditorHandle>;
 }) {
-    const ref = useRef<BlockEditorHandle | null>(null);
-    if (expose) expose(ref);
-    return <BlockEditor ref={ref} content={content} onChange={onChange} token={null} />;
+    return <BlockEditor ref={editorRef} content={content} onChange={onChange} token={null} />;
 }
 
 describe('BlockEditor', () => {
@@ -60,10 +58,8 @@ describe('BlockEditor', () => {
 
     it('ref.wrapSelection이 onChange를 새 content로 호출한다 (selection 없는 커서 삽입)', async () => {
         const onChange = vi.fn();
-        let capturedRef: React.RefObject<BlockEditorHandle | null> | null = null;
-        const { container } = render(
-            <Harness content="hi" onChange={onChange} expose={(r) => { capturedRef = r; }} />
-        );
+        const editorRef = createRef<BlockEditorHandle>();
+        const { container } = render(<Harness content="hi" onChange={onChange} editorRef={editorRef} />);
         const blockDiv = container.querySelector('.block-rendered') as HTMLElement;
         await act(async () => {
             fireEvent.click(blockDiv);
@@ -76,7 +72,7 @@ describe('BlockEditor', () => {
         });
         onChange.mockClear();
         act(() => {
-            capturedRef!.current!.wrapSelection('**', '**');
+            editorRef.current!.wrapSelection('**', '**');
         });
         expect(onChange).toHaveBeenCalled();
         const lastArg = onChange.mock.calls[onChange.mock.calls.length - 1][0];

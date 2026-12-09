@@ -33,12 +33,32 @@ export interface UseAutoSaveReturn {
     saveStatus: SaveStatus;
     loadDraft: () => DraftData | null;
     clearDraft: () => void;
-    hasDraft: () => boolean;
     getFormattedSaveTime: () => string;
+}
+
+interface LastSave {
+    form: PostFormData;
+    failed: boolean;
 }
 
 function sameForm(a: PostFormData, b: PostFormData): boolean {
     return a.title === b.title && a.content === b.content && a.is_public === b.is_public && (a.tags || '') === (b.tags || '');
+}
+
+export function readStoredDraft(storageKey: string): DraftData | null {
+    try {
+        const saved = localStorage.getItem(storageKey);
+        return saved ? JSON.parse(saved) as DraftData : null;
+    } catch (error) {
+        captureException(error, { source: 'useAutoSave.load' });
+        return null;
+    }
+}
+
+function statusOf(form: PostFormData, baseline: PostFormData | undefined, lastSave: LastSave | null): SaveStatus {
+    if (lastSave && sameForm(form, lastSave.form)) return lastSave.failed ? 'error' : 'saved';
+    if (baseline && sameForm(form, baseline)) return 'saved';
+    return 'saving';
 }
 
 export function useAutoSave(
@@ -47,7 +67,8 @@ export function useAutoSave(
     serverSave?: ServerSaveOptions,
     baseline?: PostFormData
 ): UseAutoSaveReturn {
-    const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
+    const [lastSave, setLastSave] = useState<LastSave | null>(null);
+    const saveStatus = statusOf(formData, baseline, lastSave);
     const hasNotifiedFailureRef = useRef(false);
 
     const saveDraft = useCallback((data: PostFormData) => {
@@ -60,17 +81,15 @@ export function useAutoSave(
                 savedAt: new Date().toISOString(),
             };
             localStorage.setItem(storageKey, JSON.stringify(draftData));
-            setSaveStatus('saved');
+            setLastSave({ form: data, failed: false });
         } catch (error) {
             captureException(error, { source: 'useAutoSave.save' });
-            setSaveStatus('error');
+            setLastSave({ form: data, failed: true });
         }
     }, [storageKey]);
 
-    // 불러온 내용 그대로면(고친 게 없으면) 임시저장하지 않는다.
     useEffect(() => {
         if (baseline && sameForm(formData, baseline)) return;
-        setSaveStatus('saving');
         const timeoutId = setTimeout(() => saveDraft(formData), AUTO_SAVE_DELAY_MS);
         return () => clearTimeout(timeoutId);
     }, [formData, saveDraft, baseline]);
@@ -97,36 +116,16 @@ export function useAutoSave(
         return () => clearTimeout(timeoutId);
     }, [formData, serverSaveEnabled, serverSaveDelay, onServerSave]);
 
-    const loadDraft = useCallback((): DraftData | null => {
-        try {
-            const saved = localStorage.getItem(storageKey);
-            if (saved) {
-                return JSON.parse(saved) as DraftData;
-            }
-            return null;
-        } catch (error) {
-            captureException(error, { source: 'useAutoSave.load' });
-            return null;
-        }
-    }, [storageKey]);
+    const loadDraft = useCallback((): DraftData | null => readStoredDraft(storageKey), [storageKey]);
 
     const clearDraft = useCallback(() => {
         try {
             localStorage.removeItem(storageKey);
-            setSaveStatus('saved');
+            setLastSave({ form: formData, failed: false });
         } catch (error) {
             captureException(error, { source: 'useAutoSave.clear' });
         }
-    }, [storageKey]);
-
-    const hasDraft = useCallback((): boolean => {
-        try {
-            const saved = localStorage.getItem(storageKey);
-            return saved !== null;
-        } catch {
-            return false;
-        }
-    }, [storageKey]);
+    }, [storageKey, formData]);
 
     const getFormattedSaveTime = (): string => {
         const draft = loadDraft();
@@ -137,7 +136,6 @@ export function useAutoSave(
         saveStatus,
         loadDraft,
         clearDraft,
-        hasDraft,
         getFormattedSaveTime,
     };
 }

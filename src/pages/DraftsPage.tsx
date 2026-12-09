@@ -1,48 +1,37 @@
-import { useState, useEffect, useContext, useCallback } from 'react';
+import { useState, useContext, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { POST_API } from '../lib/api';
 import type { PostListItem } from '../types';
 import { formatDate } from '../lib/format';
 import { useToast } from '../hooks/useToast';
+import { useRemoteData, type RemoteLoad } from '../hooks/useRemoteData';
 import PageMeta from '../components/PageMeta';
-import { errorMessage } from '../lib/errorMessage';
 import './DraftsPage.css';
 
 export default function DraftsPage() {
     const { token } = useContext(AuthContext);
     const { toast } = useToast();
-    const [drafts, setDrafts] = useState<PostListItem[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [fetchKey, setFetchKey] = useState(0);
     const [deletingId, setDeletingId] = useState<number | null>(null);
 
-    const fetchDrafts = useCallback(() => {
-        if (!token) return;
-        setIsLoading(true);
-        setError(null);
-        POST_API.getDrafts(token)
-            .then(res => setDrafts(res.data))
-            .catch(err => setError(errorMessage(err, '초안 목록을 불러오지 못했습니다')))
-            .finally(() => setIsLoading(false));
-    }, [token]);
-
-    useEffect(() => {
-        fetchDrafts();
-    }, [fetchDrafts, fetchKey]);
+    const loadDrafts = useCallback<RemoteLoad<PostListItem[]>>(
+        signal => token ? POST_API.getDrafts(token, { signal }) : null,
+        [token],
+    );
+    const { data, loading: isLoading, error, reload: reloadDrafts, setData: setDrafts } = useRemoteData(loadDrafts, '초안 목록을 불러오지 못했습니다');
+    const drafts = data ?? [];
 
     const handleDelete = useCallback((id: number) => {
         if (!token || !window.confirm('이 초안을 삭제하시겠습니까?')) return;
         setDeletingId(id);
         POST_API.deletePost(id, token)
             .then(() => {
-                setDrafts(prev => prev.filter(d => d.id !== id));
+                setDrafts(previous => previous && previous.filter(draft => draft.id !== id));
                 toast.success('초안이 삭제되었습니다');
             })
             .catch(() => toast.error('초안 삭제에 실패했습니다'))
             .finally(() => setDeletingId(null));
-    }, [token, toast]);
+    }, [token, toast, setDrafts]);
 
     return (
         <div className="drafts-page">
@@ -51,8 +40,8 @@ export default function DraftsPage() {
 
             {isLoading && (
                 <ul className="drafts-list" aria-busy="true" aria-label="불러오는 중">
-                    {Array.from({ length: 3 }).map((_, i) => (
-                        <li key={i} className="drafts-item drafts-item-skeleton">
+                    {Array.from({ length: 3 }).map((_, index) => (
+                        <li key={index} className="drafts-item drafts-item-skeleton">
                             <div className="drafts-item-link">
                                 <span className="skeleton skeleton-text skeleton-w-60p" />
                                 <span className="skeleton skeleton-text-sm skeleton-w-80" />
@@ -66,7 +55,7 @@ export default function DraftsPage() {
             {error && (
                 <div className="drafts-error">
                     <p>{error}</p>
-                    <button className="btn btn-secondary drafts-error-retry" onClick={() => setFetchKey(k => k + 1)}>다시 시도</button>
+                    <button className="btn btn-secondary drafts-error-retry" onClick={reloadDrafts}>다시 시도</button>
                 </div>
             )}
 

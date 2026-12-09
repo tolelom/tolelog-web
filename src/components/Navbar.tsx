@@ -8,12 +8,14 @@ import './Navbar.css';
 export default function Navbar() {
     const location = useLocation();
     const { token, username, userId, avatarUrl, logout } = useContext(AuthContext);
-    const [dropdownOpen, setDropdownOpen] = useState(false);
+    const [menuOpenedAt, setMenuOpenedAt] = useState<string | null>(null);
+    const dropdownOpen = menuOpenedAt === location.pathname;
     const [hidden, setHidden] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const lastScrollY = useRef(0);
 
     const isEditorPage = location.pathname.startsWith('/editor');
+    const closeMenu = useCallback(() => setMenuOpenedAt(null), []);
 
     useEffect(() => {
         if (isEditorPage) return;
@@ -32,13 +34,13 @@ export default function Navbar() {
 
     useEffect(() => {
         if (!dropdownOpen) return;
-        const handleClick = (e: MouseEvent) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-                setDropdownOpen(false);
+        const handleClick = (event: MouseEvent) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+                closeMenu();
             }
         };
-        const handleEscape = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setDropdownOpen(false);
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') closeMenu();
         };
         document.addEventListener('mousedown', handleClick);
         document.addEventListener('keydown', handleEscape);
@@ -46,16 +48,12 @@ export default function Navbar() {
             document.removeEventListener('mousedown', handleClick);
             document.removeEventListener('keydown', handleEscape);
         };
-    }, [dropdownOpen]);
-
-    useEffect(() => {
-        setDropdownOpen(false);
-    }, [location.pathname]);
+    }, [dropdownOpen, closeMenu]);
 
     const handleLogout = useCallback(() => {
-        setDropdownOpen(false);
+        closeMenu();
         logout();
-    }, [logout]);
+    }, [closeMenu, logout]);
 
     // 에디터는 자체 툴바·버튼을 화면 전체로 쓴다.
     if (isEditorPage) {
@@ -81,7 +79,7 @@ export default function Navbar() {
                             <div className="navbar-profile" ref={dropdownRef}>
                                 <button
                                     className="navbar-avatar-btn"
-                                    onClick={() => setDropdownOpen(prev => !prev)}
+                                    onClick={() => setMenuOpenedAt(dropdownOpen ? null : location.pathname)}
                                     aria-expanded={dropdownOpen}
                                     aria-haspopup="true"
                                     aria-label="사용자 메뉴"
@@ -108,7 +106,7 @@ export default function Navbar() {
                                             to={`/user/${userId}`}
                                             className="navbar-dropdown-item"
                                             role="menuitem"
-                                            onClick={() => setDropdownOpen(false)}
+                                            onClick={closeMenu}
                                         >
                                             내 프로필
                                         </Link>
@@ -116,7 +114,7 @@ export default function Navbar() {
                                             to="/settings"
                                             className="navbar-dropdown-item"
                                             role="menuitem"
-                                            onClick={() => setDropdownOpen(false)}
+                                            onClick={closeMenu}
                                         >
                                             설정
                                         </Link>
@@ -124,7 +122,7 @@ export default function Navbar() {
                                             to="/drafts"
                                             className="navbar-dropdown-item"
                                             role="menuitem"
-                                            onClick={() => setDropdownOpen(false)}
+                                            onClick={closeMenu}
                                         >
                                             내 초안
                                         </Link>
