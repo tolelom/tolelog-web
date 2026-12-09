@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SERIES_API } from '../../lib/api';
 import SeriesFormModal from './SeriesFormModal';
@@ -7,40 +7,29 @@ import { Series } from '../../types';
 import { errorMessage } from '../../lib/errorMessage';
 
 interface ProfileSeriesSectionProps {
-    // 프로필 통계도 같은 목록을 보여 주므로 부모가 가진다.
     seriesList: Series[];
     isOwner: boolean;
     token: string | null;
-    userId: string;
-    onSeriesChange: (next: Series[]) => void;
+    onSeriesChanged: () => Promise<void>;
 }
 
 export default function ProfileSeriesSection({
     seriesList,
     isOwner,
     token,
-    userId,
-    onSeriesChange,
+    onSeriesChanged,
 }: ProfileSeriesSectionProps) {
     const [seriesModalOpen, setSeriesModalOpen] = useState(false);
     const [editingSeries, setEditingSeries] = useState<Series | null>(null);
     const [deletingSeriesId, setDeletingSeriesId] = useState<number | null>(null);
     const [seriesError, setSeriesError] = useState('');
 
-    const refreshSeriesList = useCallback(async () => {
-        if (!userId) return;
-        try {
-            const res = await SERIES_API.getUserSeries(userId, { token });
-            if (res.status === 'success') onSeriesChange(res.data || []);
-        } catch { /* 방금 한 변경은 성공했으므로 목록 새로고침 실패는 넘어간다 */ }
-    }, [userId, token, onSeriesChange]);
-
     const handleCreateSeries = async (title: string, description: string) => {
         if (!token) return;
         await SERIES_API.createSeries(title, description, token);
         setSeriesModalOpen(false);
         toast.success('시리즈를 만들었습니다.');
-        await refreshSeriesList();
+        await onSeriesChanged();
     };
 
     const handleUpdateSeries = async (title: string, description: string) => {
@@ -48,7 +37,7 @@ export default function ProfileSeriesSection({
         await SERIES_API.updateSeries(editingSeries.id, title, description, token);
         setEditingSeries(null);
         toast.success('시리즈를 수정했습니다.');
-        await refreshSeriesList();
+        await onSeriesChanged();
     };
 
     const handleDeleteSeries = async (seriesId: number) => {
@@ -58,7 +47,7 @@ export default function ProfileSeriesSection({
             await SERIES_API.deleteSeries(seriesId, token);
             setDeletingSeriesId(null);
             toast.success('시리즈를 삭제했습니다.');
-            await refreshSeriesList();
+            await onSeriesChanged();
         } catch (err: unknown) {
             const msg = errorMessage(err, '시리즈 삭제에 실패했습니다.');
             setSeriesError(msg);

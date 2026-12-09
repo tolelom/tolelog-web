@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useCallback } from 'react';
+import { useState, useContext, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { SERIES_API } from '../lib/api';
@@ -7,54 +7,31 @@ import { SeriesDetail } from '../types';
 import PageMeta from '../components/PageMeta';
 import { BreadcrumbJsonLd } from '../components/StructuredData';
 import { postPath } from '../features/posts/slug';
-import { useLatestRef } from '../hooks/useLatestRef';
+import { useViewer } from '../hooks/useViewer';
+import { useRemoteData, type RemoteLoad } from '../hooks/useRemoteData';
 import { errorMessage } from '../lib/errorMessage';
-import { isAbortError } from '../lib/isAbortError';
 import './SeriesDetailPage.css';
 
 export default function SeriesDetailPage() {
     const { seriesId } = useParams<{ seriesId: string }>();
     const { userId, token, ready } = useContext(AuthContext);
-    const tokenRef = useLatestRef(token);
-    const [series, setSeries] = useState<SeriesDetail | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState('');
+    const viewer = useViewer();
     const [actionError, setActionError] = useState('');
 
+    const loadSeries = useCallback<RemoteLoad<SeriesDetail>>(
+        signal => seriesId && ready ? SERIES_API.getSeries(seriesId, { signal, token: viewer.token() }) : null,
+        [seriesId, ready, viewer],
+    );
+    const { data: series, loading: isLoading, error, reload: reloadSeries, setData: setSeries } = useRemoteData(loadSeries, '시리즈 로드에 실패했습니다.');
+
     const isOwnSeries = !!(series && userId && series.user_id === userId);
-
-    const loadSeries = useCallback(async (signal?: AbortSignal) => {
-        if (!seriesId) return;
-        try {
-            setIsLoading(true);
-            const response = await SERIES_API.getSeries(seriesId, { signal, token: tokenRef.current ?? undefined });
-            if (response.status === 'success') {
-                setSeries(response.data);
-            } else {
-                setError('시리즈를 찾을 수 없습니다.');
-            }
-        } catch (err: unknown) {
-            if (isAbortError(err)) return;
-            setError(errorMessage(err, '시리즈 로드에 실패했습니다.'));
-        } finally {
-            setIsLoading(false);
-        }
-    }, [seriesId, tokenRef]);
-
-    // 토큰이 갱신돼도 보는 사람이 같으면 다시 부르지 않는다.
-    useEffect(() => {
-        if (!ready) return;
-        const controller = new AbortController();
-        loadSeries(controller.signal);
-        return () => controller.abort();
-    }, [loadSeries, ready, userId]);
 
     const handleRemovePost = async (postId: number) => {
         if (!seriesId || !token) return;
         setActionError('');
         try {
             await SERIES_API.removePost(seriesId, postId, token);
-            await loadSeries();
+            await reloadSeries();
         } catch (err: unknown) {
             setActionError(errorMessage(err, '글 제거에 실패했습니다.'));
         }
@@ -67,17 +44,14 @@ export default function SeriesDetailPage() {
         if (targetIndex < 0 || targetIndex >= posts.length) return;
 
         [posts[index], posts[targetIndex]] = [posts[targetIndex], posts[index]];
-        const postIds = posts.map(p => p.id);
-
-        // 저장 응답을 기다리지 않고 먼저 바꾸고, 실패하면 서버 순서로 다시 불러온다.
-        setSeries(prev => prev ? { ...prev, posts } : prev);
+        setSeries(previous => previous ? { ...previous, posts } : previous);
         setActionError('');
 
         try {
-            await SERIES_API.reorderPosts(seriesId, postIds, token);
+            await SERIES_API.reorderPosts(seriesId, posts.map(post => post.id), token);
         } catch (err: unknown) {
             setActionError(errorMessage(err, '순서 변경에 실패했습니다.'));
-            await loadSeries();
+            await reloadSeries();
         }
     };
 
@@ -94,8 +68,8 @@ export default function SeriesDetailPage() {
                     </div>
                 </div>
                 <div className="series-post-list">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                        <div key={i} className="series-post-item skeleton-no-pointer">
+                    {Array.from({ length: 4 }).map((_, index) => (
+                        <div key={index} className="series-post-item skeleton-no-pointer">
                             <div className="skeleton skeleton-circle skeleton-h-28 skeleton-shrink-0" />
                             <div className="skeleton-flex-col">
                                 <div className="skeleton skeleton-text skeleton-w-70p" />
@@ -121,25 +95,21 @@ export default function SeriesDetailPage() {
     }
 
     const seriesPath = `/series/${seriesId}`;
-    const seriesDescription = series?.description?.trim() || `${series?.title ?? '시리즈'} - Tolelog 시리즈`;
+    const seriesDescription = series.description?.trim() || `${series.title} - Tolelog 시리즈`;
 
     return (
         <div className="series-detail-page">
-            {series && (
-                <>
-                    <PageMeta
-                        title={series.title}
-                        description={seriesDescription}
-                        canonical={seriesPath}
-                    />
-                    <BreadcrumbJsonLd
-                        items={[
-                            { name: '홈', url: '/' },
-                            { name: series.title, url: seriesPath },
-                        ]}
-                    />
-                </>
-            )}
+            <PageMeta
+                title={series.title}
+                description={seriesDescription}
+                canonical={seriesPath}
+            />
+            <BreadcrumbJsonLd
+                items={[
+                    { name: '홈', url: '/' },
+                    { name: series.title, url: seriesPath },
+                ]}
+            />
             <div className="series-header">
                 <nav className="series-breadcrumb">
                     <Link to="/" className="breadcrumb-link">홈</Link>

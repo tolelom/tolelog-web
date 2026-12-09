@@ -63,8 +63,7 @@ describe('PostDetailPage', () => {
     });
 
     it('글을 찾지 못하면 에러 메시지를 표시한다', async () => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        mockGetPost.mockResolvedValueOnce({ status: 'error', message: 'not found' } as any);
+        mockGetPost.mockRejectedValueOnce(Object.assign(new Error('게시글을 찾을 수 없습니다'), { status: 404 }));
         renderWithProviders(<PostDetailPage />);
         expect(await screen.findByText(/글을 찾을 수 없습니다/)).toBeInTheDocument();
     });
@@ -119,6 +118,22 @@ describe('PostDetailPage', () => {
             authValue: { token: 'T', userId: 42 },
         });
         expect(await screen.findByRole('button', { name: /삭제/ })).toBeInTheDocument();
+    });
+
+    it('숫자 주소나 옛 슬러그로 들어오면 주소창을 지금 제목의 주소로 바꾼다', async () => {
+        mockGetPost.mockResolvedValueOnce({ status: 'success', data: makePost({ id: 1, title: '새 제목' }) });
+        function PathProbe() {
+            return <p data-testid="path">{useLocation().pathname}</p>;
+        }
+        renderWithProviders(
+            <>
+                <Routes><Route path="/post/:postId" element={<PostDetailPage />} /></Routes>
+                <PathProbe />
+            </>,
+            { route: '/post/1' },
+        );
+        await screen.findByRole('heading', { name: '새 제목' });
+        await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(postPath({ id: 1, title: '새 제목' })));
     });
 
     it('태그를 누르면 그 태그로 거른 홈 목록으로 간다', async () => {
