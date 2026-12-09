@@ -12,7 +12,7 @@ import { useSeriesNav } from '../hooks/useSeriesNav';
 import { useLike } from '../hooks/useLike';
 import { useCopyCodeBlock } from '../hooks/useCopyCodeBlock';
 import { useReturnFocus } from '../hooks/useReturnFocus';
-import { useKatexReady } from '../hooks/useKatexReady';
+import { useKatex } from '../hooks/useKatex';
 import { useViewer } from '../hooks/useViewer';
 import { useRemoteData, type RemoteLoad } from '../hooks/useRemoteData';
 import { useToast } from '../hooks/useToast';
@@ -61,12 +61,10 @@ function PostDetail({ numericId }: { numericId: string | undefined }) {
 
     useReturnFocus(deleteConfirm);
 
-    const katexVersion = useKatexReady();
+    const katex = useKatex();
     const renderedHtml = useMemo(
-        () => ({ __html: post ? renderMarkdown(post.content) : '' }),
-        // renderMarkdown 은 KaTeX 가 로드되기 전엔 수식을 원문으로 그리므로, 로드되면 다시 그린다.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [post, katexVersion],
+        () => ({ __html: post ? renderMarkdown(post.content, katex) : '' }),
+        [post, katex],
     );
 
     useCopyCodeBlock(contentRef, !!post);

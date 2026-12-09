@@ -9,7 +9,6 @@ import { postLimitError } from '../features/posts/validation';
 import { useAutoSave, readStoredDraft, type SaveStatus, type PostFormData, type DraftData } from '../hooks/useAutoSave';
 import { useToast } from '../hooks/useToast';
 import { useReturnFocus } from '../hooks/useReturnFocus';
-import { useKatexReady } from '../hooks/useKatexReady';
 import { useViewer } from '../hooks/useViewer';
 import { useServerDraft } from '../hooks/useServerDraft';
 import { useBackgroundData, type BackgroundLoad } from '../hooks/useBackgroundData';
@@ -65,7 +64,6 @@ function PostEditor({ postId }: { postId: string | undefined }) {
 
     useReturnFocus(draftOffer !== null);
     useReturnFocus(showPreview);
-    useKatexReady();
 
     const loadUserSeries = useCallback<BackgroundLoad<Series[]>>(
         signal => viewer.id ? SERIES_API.getUserSeries(viewer.id, { signal, token: viewer.token() }) : null,
@@ -108,10 +106,7 @@ function PostEditor({ postId }: { postId: string | undefined }) {
 
         const controller = new AbortController();
         POST_API.getPost(postId, { signal: controller.signal, token: viewer.token() })
-            .then(response => {
-                if (response.status === 'success') showPost(response.data);
-                else setError('글을 불러올 수 없습니다.');
-            })
+            .then(response => showPost(response.data))
             .catch((err: unknown) => {
                 if (isAbortError(err)) return;
                 setError(errorMessage(err, '글 불러오기에 실패했습니다.'));
@@ -209,7 +204,6 @@ function PostEditor({ postId }: { postId: string | undefined }) {
         const response = targetPostId
             ? await POST_API.updatePost(targetPostId, title, content, isPublic, authToken, tags)
             : await POST_API.createPost(title, content, isPublic, authToken, tags);
-        if (response.status !== 'success') throw new Error('글 저장에 실패했습니다');
         return targetPostId ? Number(targetPostId) : response.data?.id;
     };
 

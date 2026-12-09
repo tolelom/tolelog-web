@@ -1,4 +1,4 @@
-export { subscribeKatexReady, isKatexReady } from './katex';
+export { loadedKatex, subscribeKatex, type KatexRenderer } from './katex';
 export { slugifyHeading } from './text';
 export { parseInline } from './inline';
 export { parseBlocks } from './blocks';

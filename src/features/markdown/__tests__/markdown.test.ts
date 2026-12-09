@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseBlocks, parseInline, renderBlock, slugifyHeading } from '..';
+import { parseBlocks, parseInline, renderBlock, renderMarkdown, slugifyHeading } from '..';
 import { API_BASE_URL } from '../../../lib/constants';
 
 describe('slugifyHeading', () => {
@@ -26,68 +26,68 @@ describe('slugifyHeading', () => {
 
 describe('parseInline', () => {
   it('returns empty string for empty input', () => {
-    expect(parseInline('')).toBe('');
+    expect(parseInline('', null)).toBe('');
   });
 
   it('escapes HTML characters', () => {
-    expect(parseInline('<script>alert("xss")</script>')).toBe(
+    expect(parseInline('<script>alert("xss")</script>', null)).toBe(
       '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;'
     );
   });
 
   it('parses bold text', () => {
-    expect(parseInline('**bold**')).toBe('<strong>bold</strong>');
+    expect(parseInline('**bold**', null)).toBe('<strong>bold</strong>');
   });
 
   it('parses italic text', () => {
-    expect(parseInline('*italic*')).toBe('<em>italic</em>');
+    expect(parseInline('*italic*', null)).toBe('<em>italic</em>');
   });
 
   it('parses strikethrough', () => {
-    expect(parseInline('~~deleted~~')).toBe('<del>deleted</del>');
+    expect(parseInline('~~deleted~~', null)).toBe('<del>deleted</del>');
   });
 
   it('parses inline code', () => {
-    expect(parseInline('`code`')).toBe('<code class="inline-code">code</code>');
+    expect(parseInline('`code`', null)).toBe('<code class="inline-code">code</code>');
   });
 
   it('escapes HTML inside inline code', () => {
-    expect(parseInline('`<div>`')).toBe('<code class="inline-code">&lt;div&gt;</code>');
+    expect(parseInline('`<div>`', null)).toBe('<code class="inline-code">&lt;div&gt;</code>');
   });
 
   it('parses links', () => {
-    const result = parseInline('[text](https://example.com)');
+    const result = parseInline('[text](https://example.com)', null);
     expect(result).toContain('href="https://example.com"');
     expect(result).toContain('target="_blank"');
     expect(result).toContain('text');
   });
 
   it('parses images', () => {
-    const result = parseInline('![alt text](image.png)');
+    const result = parseInline('![alt text](image.png)', null);
     expect(result).toContain('src="image.png"');
     expect(result).toContain('alt="alt text"');
     expect(result).toContain('loading="lazy"');
   });
 
   it('parses images with width attribute', () => {
-    const result = parseInline('![alt](img.png){width=50%}');
+    const result = parseInline('![alt](img.png){width=50%}', null);
     expect(result).toContain('width: 50%');
   });
 
   it('parses footnote references', () => {
-    const result = parseInline('[^note1]');
+    const result = parseInline('[^note1]', null);
     expect(result).toContain('footnote-ref');
     expect(result).toContain('fn-note1');
     expect(result).toContain('fnref-note1');
   });
 
   it('parses nested bold within italic is handled', () => {
-    const result = parseInline('**bold and *nested***');
+    const result = parseInline('**bold and *nested***', null);
     expect(result).toContain('<strong>');
   });
 
   it('converts newlines to <br>', () => {
-    expect(parseInline('line1\nline2')).toBe('line1<br>line2');
+    expect(parseInline('line1\nline2', null)).toBe('line1<br>line2');
   });
 });
 
@@ -279,7 +279,7 @@ describe('parseBlocks', () => {
 
 describe('renderBlock', () => {
   it('renders heading with id', () => {
-    const html = renderBlock({ type: 'heading', level: 2, text: 'My Title', raw: '## My Title' });
+    const html = renderBlock({ type: 'heading', level: 2, text: 'My Title', raw: '## My Title' }, null);
     expect(html).toContain('<h2');
     expect(html).toContain('id="My-Title"');
     expect(html).toContain('My Title');
@@ -287,36 +287,36 @@ describe('renderBlock', () => {
   });
 
   it('renders paragraph', () => {
-    const html = renderBlock({ type: 'paragraph', text: 'hello', raw: 'hello' });
+    const html = renderBlock({ type: 'paragraph', text: 'hello', raw: 'hello' }, null);
     expect(html).toBe('<p class="markdown-paragraph">hello</p>');
   });
 
   it('renders code block with highlighting', () => {
-    const html = renderBlock({ type: 'code', lang: 'javascript', code: 'const x = 1;', raw: '' });
+    const html = renderBlock({ type: 'code', lang: 'javascript', code: 'const x = 1;', raw: '' }, null);
     expect(html).toContain('code-block-wrapper');
     expect(html).toContain('language-javascript');
     expect(html).toContain('code-lang-label');
   });
 
   it('renders code block without lang', () => {
-    const html = renderBlock({ type: 'code', lang: '', code: 'plain text', raw: '' });
+    const html = renderBlock({ type: 'code', lang: '', code: 'plain text', raw: '' }, null);
     expect(html).toContain('code-block-wrapper');
     expect(html).not.toContain('code-lang-label');
   });
 
   it('renders horizontal rule', () => {
-    expect(renderBlock({ type: 'hr', raw: '---' })).toBe('<hr>');
+    expect(renderBlock({ type: 'hr', raw: '---' }, null)).toBe('<hr>');
   });
 
   it('renders unordered list', () => {
-    const html = renderBlock({ type: 'unordered_list', items: ['a', 'b'], raw: '' });
+    const html = renderBlock({ type: 'unordered_list', items: ['a', 'b'], raw: '' }, null);
     expect(html).toContain('<ul class="markdown-list">');
     expect(html).toContain('<li>a</li>');
     expect(html).toContain('<li>b</li>');
   });
 
   it('renders ordered list', () => {
-    const html = renderBlock({ type: 'ordered_list', items: ['first', 'second'], raw: '' });
+    const html = renderBlock({ type: 'ordered_list', items: ['first', 'second'], raw: '' }, null);
     expect(html).toContain('<ol class="markdown-list">');
   });
 
@@ -328,7 +328,7 @@ describe('renderBlock', () => {
         { checked: false, text: 'todo' },
       ],
       raw: '',
-    });
+    }, null);
     expect(html).toContain('markdown-checklist');
     expect(html).toContain('checked');
     expect(html).toContain('done');
@@ -336,14 +336,14 @@ describe('renderBlock', () => {
   });
 
   it('renders image', () => {
-    const html = renderBlock({ type: 'image', alt: 'photo', src: 'pic.jpg', width: null, raw: '' });
+    const html = renderBlock({ type: 'image', alt: 'photo', src: 'pic.jpg', width: null, raw: '' }, null);
     expect(html).toContain('src="pic.jpg"');
     expect(html).toContain('alt="photo"');
     expect(html).toContain('loading="lazy"');
   });
 
   it('renders image with custom width', () => {
-    const html = renderBlock({ type: 'image', alt: '', src: 'pic.jpg', width: '50%', raw: '' });
+    const html = renderBlock({ type: 'image', alt: '', src: 'pic.jpg', width: '50%', raw: '' }, null);
     expect(html).toContain('width: 50%');
   });
 
@@ -354,7 +354,7 @@ describe('renderBlock', () => {
       alignments: ['left', 'right'],
       rows: [['1', '2']],
       raw: '',
-    });
+    }, null);
     expect(html).toContain('<table class="markdown-table">');
     expect(html).toContain('<th style="text-align:left">A</th>');
     expect(html).toContain('<th style="text-align:right">B</th>');
@@ -362,7 +362,7 @@ describe('renderBlock', () => {
   });
 
   it('renders footnote_def as empty string', () => {
-    const html = renderBlock({ type: 'footnote_def', id: 'note', text: 'text', raw: '' });
+    const html = renderBlock({ type: 'footnote_def', id: 'note', text: 'text', raw: '' }, null);
     expect(html).toBe('');
   });
 });
@@ -440,16 +440,29 @@ describe('parseBlocks - horizontal rule', () => {
 describe('업로드 이미지 주소', () => {
     // 예전 에디터는 드래그·붙여넣기 이미지를 /uploads/... 경로로만 넣어 블로그 도메인에서 깨졌다.
     it('블록 이미지의 /uploads 경로에 API 주소를 붙인다', () => {
-        const html = parseBlocks('![사진](/uploads/images/a.png)').map(renderBlock).join('');
+        const html = parseBlocks('![사진](/uploads/images/a.png)').map(block => renderBlock(block, null)).join('');
         expect(html).toContain(`src="${API_BASE_URL}/uploads/images/a.png"`);
     });
 
     it('문장 안 이미지도 같다', () => {
-        expect(parseInline('앞 ![사진](/uploads/images/a.png) 뒤')).toContain(`src="${API_BASE_URL}/uploads/images/a.png"`);
+        expect(parseInline('앞 ![사진](/uploads/images/a.png) 뒤', null)).toContain(`src="${API_BASE_URL}/uploads/images/a.png"`);
     });
 
     it('다른 주소는 그대로 둔다', () => {
-        expect(parseInline('![x](https://cdn.example.com/a.png)')).toContain('src="https://cdn.example.com/a.png"');
-        expect(parseInline('![x](/vite.svg)')).toContain('src="/vite.svg"');
+        expect(parseInline('![x](https://cdn.example.com/a.png)', null)).toContain('src="https://cdn.example.com/a.png"');
+        expect(parseInline('![x](/vite.svg)', null)).toContain('src="/vite.svg"');
+    });
+});
+
+describe('math rendering', () => {
+    const fakeKatex = { renderToString: (expr: string, { displayMode }: { displayMode: boolean }) => `<span class="katex-${displayMode ? 'display' : 'inline'}">${expr}</span>` };
+
+    it('shows the raw expression until KaTeX is loaded', () => {
+        expect(parseInline('$x^2$', null)).toBe('<span class="math-pending">x^2</span>');
+    });
+
+    it('renders math with the KaTeX it is given', () => {
+        expect(parseInline('$x^2$', fakeKatex)).toBe('<span class="katex-inline">x^2</span>');
+        expect(renderMarkdown('$$\nx^2\n$$', fakeKatex)).toContain('<span class="katex-display">x^2</span>');
     });
 });
