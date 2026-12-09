@@ -171,6 +171,32 @@ describe('UserProfilePage', () => {
         await waitFor(() => expect(mockGetUserPosts).toHaveBeenLastCalledWith('1', 1, 10, expect.objectContaining({ tag: 'gc' })));
     });
 
+    it('글 목록의 페이지를 넘겨도 프로필과 시리즈는 다시 부르지 않는다', async () => {
+        mockGetUserPosts.mockImplementation(async (_userId, page = 1) =>
+            postsResponse([item({ id: page, title: `${page}쪽 글` })], 2, 2));
+        renderProfile();
+        expect(await screen.findByText('1 / 2')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: '다음 →' }));
+        expect(await screen.findByText('2 / 2')).toBeInTheDocument();
+        expect(mockGetProfile).toHaveBeenCalledTimes(1);
+        expect(mockGetUserSeries).toHaveBeenCalledTimes(1);
+    });
+
+    it('시리즈를 지운 뒤 목록 새로고침이 실패해도 프로필 화면을 그대로 둔다', async () => {
+        mockGetUserSeries.mockResolvedValueOnce({ status: 'success', data: [cSeries] }).mockRejectedValueOnce(new Error('down'));
+        mockDeleteSeries.mockResolvedValue(undefined as never);
+        renderProfile({ userId: 1, token: 'owner-token' });
+
+        fireEvent.click(await screen.findByRole('button', { name: /^시리즈/ }));
+        fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+        fireEvent.click(screen.getByRole('button', { name: '확인' }));
+
+        await waitFor(() => expect(mockGetUserSeries).toHaveBeenCalledTimes(2));
+        expect(screen.queryByText(/오류가 발생했습니다/)).not.toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'tolelom' })).toBeInTheDocument();
+    });
+
     it('다음 페이지와 이전 페이지로 오간다', async () => {
         mockGetUserPosts.mockImplementation(async (_userId, page = 1) =>
             postsResponse([item({ id: page, title: `${page}쪽 글` })], 2, 2));

@@ -5,7 +5,7 @@ import { BLOG_OWNER_ID } from '../lib/constants';
 import { resolveAssetUrl } from '../lib/assetUrl';
 import { cachedFetch } from '../lib/api/cache';
 import { charCount, SEARCH_QUERY_MAX, SEARCH_QUERY_MIN } from '../lib/api/limits';
-import { PostListItem, Series, User } from '../types';
+import type { PostListWithPagination, Series, User } from '../types';
 import PageMeta from '../components/PageMeta';
 import Pager from '../components/Pager';
 import HomePostCard from '../components/home/HomePostCard';
@@ -13,8 +13,7 @@ import { listSearchParams, parsePageParam, parsePostListPage } from '../features
 import { BlogJsonLd } from '../components/StructuredData';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { useBackgroundData, type BackgroundLoad } from '../hooks/useBackgroundData';
-import { isAbortError } from '../lib/isAbortError';
-import { errorMessage } from '../lib/errorMessage';
+import { useRemoteData, type RemoteLoad } from '../hooks/useRemoteData';
 import './HomePage.css';
 
 const PAGE_SIZE = 10;
@@ -30,12 +29,6 @@ export default function HomePage() {
     const tag: string = searchParams.get('tag') || '';
     const searchQuery: string = searchParams.get('q') || '';
     const [searchInput, setSearchInput] = useState(searchQuery);
-    const [posts, setPosts] = useState<PostListItem[]>([]);
-    const [totalPages, setTotalPages] = useState<number>(0);
-    const [hasMore, setHasMore] = useState<boolean>(false);
-    const [loading, setLoading] = useState<boolean>(true);
-    const [error, setError] = useState<string | null>(null);
-    const [fetchKey, setFetchKey] = useState<number>(0);
 
     const metaTitle = searchQuery
         ? `"${searchQuery}" 검색 결과`
@@ -110,36 +103,21 @@ export default function HomePage() {
         });
     };
 
+    const loadPosts = useCallback<RemoteLoad<PostListWithPagination>>(
+        signal => searchQuery
+            ? cachedFetch(`search:${searchQuery}:${page}`, () => POST_API.searchPosts(searchQuery, page, PAGE_SIZE, { signal }))
+            : cachedFetch(`posts:${page}:${tag}`, () => POST_API.getPublicPosts(page, PAGE_SIZE, { signal, tag })),
+        [page, tag, searchQuery],
+    );
+    const { data: postList, loading, error, reload: reloadPosts } = useRemoteData(loadPosts, '글 목록을 불러오지 못했습니다.');
+    const listPage = postList ? parsePostListPage(postList, page, PAGE_SIZE) : null;
+    const posts = listPage?.posts ?? [];
+    const totalPages = listPage?.pagination?.total_pages || 0;
+    const hasMore = listPage?.hasMore ?? false;
+
     useEffect(() => {
-        const controller = new AbortController();
-        setLoading(true);
-        setError(null);
-
-        const cacheKey = searchQuery ? `search:${searchQuery}:${page}` : `posts:${page}:${tag}`;
-        const fetchPromise = cachedFetch(cacheKey, () =>
-            searchQuery
-                ? POST_API.searchPosts(searchQuery, page, PAGE_SIZE, { signal: controller.signal })
-                : POST_API.getPublicPosts(page, PAGE_SIZE, { signal: controller.signal, tag })
-        );
-
-        fetchPromise
-            .then((response) => {
-                const listPage = parsePostListPage(response.data, page, PAGE_SIZE);
-                setPosts(listPage.posts);
-                if (listPage.pagination) setTotalPages(listPage.pagination.total_pages || 0);
-                setHasMore(listPage.hasMore);
-                window.scrollTo(0, 0);
-            })
-            .catch((err: unknown) => {
-                if (isAbortError(err)) return;
-                setError(errorMessage(err, '글 목록을 불러오지 못했습니다.'));
-            })
-            .finally(() => {
-                if (!controller.signal.aborted) setLoading(false);
-            });
-
-        return () => controller.abort();
-    }, [page, tag, searchQuery, fetchKey]);
+        if (postList) window.scrollTo(0, 0);
+    }, [postList]);
 
     return (
         <div className="home-page">
@@ -248,7 +226,7 @@ export default function HomePage() {
                 {error && (
                     <div className="home-status home-error">
                         <p>오류가 발생했습니다: {error}</p>
-                        <button className="home-retry-btn" onClick={() => setFetchKey(key => key + 1)}>
+                        <button className="home-retry-btn" onClick={reloadPosts}>
                             다시 시도
                         </button>
                     </div>

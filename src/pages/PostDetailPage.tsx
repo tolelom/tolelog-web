@@ -1,4 +1,4 @@
-import { useState, useContext, useEffect, useRef, useMemo } from 'react';
+import { useState, useContext, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useLocation, useLoaderData, Link } from 'react-router-dom';
 import { parsePostSlugId, postPath } from '../features/posts/slug';
 import { AuthContext } from '../context/AuthContext';
@@ -13,7 +13,8 @@ import { useLike } from '../hooks/useLike';
 import { useCopyCodeBlock } from '../hooks/useCopyCodeBlock';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useKatexReady } from '../hooks/useKatexReady';
-import { useLatestRef } from '../hooks/useLatestRef';
+import { useViewer } from '../hooks/useViewer';
+import { useRemoteData, type RemoteLoad } from '../hooks/useRemoteData';
 import { useToast } from '../hooks/useToast';
 import CommentSection from '../components/post/CommentSection';
 import PageMeta from '../components/PageMeta';
@@ -25,11 +26,9 @@ import DeletePostModal from '../components/post/DeletePostModal';
 import { splitTags } from '../features/posts/tags';
 import { firstHttpImage, plainTextExcerpt } from '../features/posts/summary';
 import { errorMessage } from '../lib/errorMessage';
-import { isAbortError } from '../lib/isAbortError';
 import 'highlight.js/styles/atom-one-dark.css';
 import './PostDetailPage.css';
 
-// 같은 라우트에서 다른 글로 옮겨 가면 글 ID 를 key 로 새로 마운트해 이전 글의 상태(글·오류·좋아요·시리즈)를 버린다.
 export default function PostDetailPage() {
     const { postId: rawPostId } = useParams<{ postId: string }>();
     const parsed = useMemo(() => parsePostSlugId(rawPostId), [rawPostId]);
@@ -41,11 +40,15 @@ function PostDetail({ numericId }: { numericId: string | undefined }) {
     const navigate = useNavigate();
     const location = useLocation();
     const { userId, token, ready } = useContext(AuthContext);
-    const tokenRef = useLatestRef(token);
+    const viewer = useViewer();
     const prerenderedMeta = useLoaderData() as PostListItem | null | undefined;
-    const [post, setPost] = useState<Post | null>(null);
-    const [isLoading, setIsLoading] = useState<boolean>(true);
-    const [error, setError] = useState<string>('');
+    const loadPost = useCallback<RemoteLoad<Post>>(
+        signal => numericId && ready ? POST_API.getPost(numericId, { signal, token: viewer.token() }) : null,
+        [numericId, ready, viewer],
+    );
+    const { data: post, loading, error: loadError } = useRemoteData(loadPost, '글 로드에 실패했습니다.');
+    const isLoading = numericId ? loading : false;
+    const error = numericId ? loadError : '잘못된 게시글 주소입니다.';
     const [deleteConfirm, setDeleteConfirm] = useState<boolean>(false);
     const [isDeleting, setIsDeleting] = useState<boolean>(false);
     const [deleteError, setDeleteError] = useState<string>('');
@@ -68,36 +71,6 @@ function PostDetail({ numericId }: { numericId: string | undefined }) {
 
     useCopyCodeBlock(contentRef, !!post);
 
-    // 토큰이 갱신돼도 보는 사람이 같으면 다시 부르지 않는다(조회수·스크롤·댓글 입력 유지).
-    useEffect(() => {
-        if (!ready) return;
-        if (!numericId) {
-            setError('잘못된 게시글 주소입니다.');
-            setIsLoading(false);
-            return;
-        }
-        const controller = new AbortController();
-        const loadPost = async () => {
-            try {
-                setIsLoading(true);
-                const response = await POST_API.getPost(numericId, { signal: controller.signal, token: tokenRef.current ?? undefined });
-                if (response.status === 'success') {
-                    setPost(response.data);
-                } else {
-                    setError('글을 찾을 수 없습니다.');
-                }
-            } catch (err: unknown) {
-                if (isAbortError(err)) return;
-                setError(errorMessage(err, '글 로드에 실패했습니다.'));
-            } finally {
-                setIsLoading(false);
-            }
-        };
-        loadPost();
-        return () => controller.abort();
-    }, [numericId, userId, ready, tokenRef]);
-
-    // /post/123 이나 제목이 바뀐 옛 슬러그로 들어오면 주소창만 지금 제목의 주소로 바꾼다.
     useEffect(() => {
         if (!post) return;
         const canonical = postPath({ id: post.id, title: post.title });
@@ -116,21 +89,14 @@ function PostDetail({ numericId }: { numericId: string | undefined }) {
         setIsDeleting(true);
         setDeleteError('');
         try {
-            const response = await POST_API.deletePost(numericId, token);
-            if (response.status === 'success') {
-                invalidatePostCaches();
-                toast.success('글을 삭제했습니다.');
-                navigate('/');
-            } else {
-                const msg = '글 삭제에 실패했습니다.';
-                setDeleteError(msg);
-                toast.error(msg);
-                setDeleteConfirm(false);
-            }
+            await POST_API.deletePost(numericId, token);
+            invalidatePostCaches();
+            toast.success('글을 삭제했습니다.');
+            navigate('/');
         } catch (err: unknown) {
-            const msg = errorMessage(err, '글 삭제에 실패했습니다.');
-            setDeleteError(msg);
-            toast.error(msg);
+            const message = errorMessage(err, '글 삭제에 실패했습니다.');
+            setDeleteError(message);
+            toast.error(message);
             setDeleteConfirm(false);
         } finally {
             setIsDeleting(false);

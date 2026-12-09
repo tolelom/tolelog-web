@@ -89,6 +89,18 @@ describe('CommentSection', () => {
         expect(await screen.findByText('댓글 저장 실패')).toBeInTheDocument();
     });
 
+    it('댓글을 못 불러오면 빈 목록과 구분해 알리고 다시 시도하면 목록을 보여 준다', async () => {
+        mockGetComments
+            .mockRejectedValueOnce(new Error('서버 오류'))
+            .mockResolvedValueOnce({ status: 'success', data: { comments: [makeComment({ id: 1, content: '첫 댓글' })], total: 1 } });
+        renderWithProviders(<CommentSection postId={1} />);
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('서버 오류');
+        expect(screen.queryByText('아직 댓글이 없습니다.')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+        expect(await screen.findByText('첫 댓글')).toBeInTheDocument();
+    });
+
     it('본인 댓글에만 삭제 버튼이 보인다', async () => {
         mockGetComments.mockResolvedValueOnce({
             status: 'success',

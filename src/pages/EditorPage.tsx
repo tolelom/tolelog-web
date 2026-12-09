@@ -10,7 +10,7 @@ import { useAutoSave, type SaveStatus, type PostFormData, type DraftData } from 
 import { useToast } from '../hooks/useToast';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useKatexReady } from '../hooks/useKatexReady';
-import { useLatestRef } from '../hooks/useLatestRef';
+import { useViewer } from '../hooks/useViewer';
 import { useServerDraft } from '../hooks/useServerDraft';
 import { useBackgroundData, type BackgroundLoad } from '../hooks/useBackgroundData';
 import { isAbortError } from '../lib/isAbortError';
@@ -45,7 +45,7 @@ export default function EditorPage() {
 function PostEditor({ postId }: { postId: string | undefined }) {
     const navigate = useNavigate();
     const { token, userId } = useContext(AuthContext);
-    const tokenRef = useLatestRef(token);
+    const viewer = useViewer();
     const { toast } = useToast();
     const imageInsertRef = useRef<InsertImage | null>(null);
     const editorRef = useRef<BlockEditorHandle | null>(null);
@@ -95,7 +95,7 @@ function PostEditor({ postId }: { postId: string | undefined }) {
             setShowRestorePrompt(true);
         };
         const showPost = (post: Post) => {
-            if (userId && post.user_id !== userId) {
+            if (viewer.id && post.user_id !== viewer.id) {
                 navigate(postPath(post), { replace: true });
                 return;
             }
@@ -118,7 +118,7 @@ function PostEditor({ postId }: { postId: string | undefined }) {
         }
         const controller = new AbortController();
         setIsLoading(true);
-        POST_API.getPost(postId, { signal: controller.signal, token: tokenRef.current ?? undefined })
+        POST_API.getPost(postId, { signal: controller.signal, token: viewer.token() })
             .then(response => {
                 if (response.status === 'success') showPost(response.data);
                 else setError('글을 불러올 수 없습니다.');
@@ -129,7 +129,7 @@ function PostEditor({ postId }: { postId: string | undefined }) {
             })
             .finally(() => setIsLoading(false));
         return () => controller.abort();
-    }, [postId, hasDraft, loadDraft, navigate, userId, tokenRef]);
+    }, [postId, hasDraft, loadDraft, navigate, viewer]);
 
     const handleRestoreDraft = () => {
         if (draftInfo) setFormData(toFormData(draftInfo));
