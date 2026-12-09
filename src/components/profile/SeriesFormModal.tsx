@@ -21,7 +21,6 @@ export default function SeriesFormModal({ series, onSubmit, onClose }: SeriesFor
     const titleRef = useRef<HTMLInputElement>(null);
     const modalRef = useRef<HTMLDivElement>(null);
 
-    // 제목 칸에 포커스를 주기 전에 불러야 여는 버튼을 기억한다.
     useReturnFocus(true);
 
     useEffect(() => {

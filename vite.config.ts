@@ -3,23 +3,18 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { PRIVATE_ROUTE_PATHS } from './src/privateRoutes'
 
-// 로그인이 필요한 라우트는 prerender 하지 않는다. 로그인·회원가입은 공개 폼이라 prerender 한다.
-// prerender 하지 않은 경로는 nginx 가 홈 HTML 로 폴백해 하이드레이션이 어긋난다.
 const PRIVATE_ROUTES = new Set<string>(PRIVATE_ROUTE_PATHS);
 
-// vite-react-ssg 는 경로를 앞 / 없이('login') 넘긴다.
 function normalizePath(p: string): string {
   if (p === '/' || p === '') return '/';
   return p.startsWith('/') ? p.slice(1) : p;
 }
 
-// 백엔드 sitemap.xml 에서 prerender 할 글·사용자·시리즈 주소를 얻는다. 받지 못하면 정적 라우트만 만든다.
 async function discoverDynamicRoutes(): Promise<string[]> {
   const apiBase =
     process.env.VITE_SSG_API_URL
     || process.env.VITE_API_URL
     || 'https://api.tolelom.xyz';
-  // 백엔드는 sitemap 을 /api/v1 없이 루트에 둔다.
   const url = `${apiBase.replace(/\/$/, '')}/sitemap.xml`;
 
   try {
@@ -46,7 +41,6 @@ async function discoverDynamicRoutes(): Promise<string[]> {
 
 export default defineConfig({
   plugins: [react()],
-  // Node 에서 ESM/CJS 로 불러오다 깨지는 라이브러리는 SSR 번들에 넣는다.
   ssr: {
     noExternal: ['highlight.js', 'dompurify', 'react-helmet-async'],
   },
@@ -70,13 +64,11 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: true,
-    // 로컬 .env.local 의 사이트 주소가 canonical·구조화 데이터 테스트를 흔들지 않게 고정한다.
     env: { VITE_SITE_URL: 'https://blog.tolelom.xyz' },
     coverage: {
       reporter: ['text', 'json-summary', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/**/__tests__/**', 'src/test/**', 'src/test-utils/**', 'src/main.tsx', 'src/vite-env.d.ts', 'src/types/**'],
-      // 낮은 바닥값. 커버리지가 오르면 함께 올린다.
       thresholds: { lines: 58, branches: 50 },
     },
   },

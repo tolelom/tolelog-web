@@ -55,7 +55,6 @@ export default function Navbar() {
         logout();
     }, [closeMenu, logout]);
 
-    // 에디터는 자체 툴바·버튼을 화면 전체로 쓴다.
     if (isEditorPage) {
         return null;
     }

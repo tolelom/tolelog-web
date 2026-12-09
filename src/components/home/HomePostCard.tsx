@@ -12,7 +12,6 @@ interface HomePostCardProps {
     onTagClick: (tag: string) => void;
 }
 
-// 카드 전체가 글 링크라서, 안쪽의 작성자·태그는 링크 이동을 막고 자기 동작만 한다(<a> 안에 <a> 를 둘 수 없다).
 function stopCardLink(e: MouseEvent | KeyboardEvent) {
     e.preventDefault();
     e.stopPropagation();

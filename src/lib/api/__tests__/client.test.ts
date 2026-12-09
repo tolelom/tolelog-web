@@ -122,6 +122,20 @@ describe('로그인이 필요한 요청의 토큰 갱신', () => {
     });
 });
 
+describe('동시에 만료된 요청들', () => {
+    it('refresh 를 한 번만 불러 새 refresh token 이 서로를 무효로 만들지 않게 한다', async () => {
+        localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, 'good-refresh');
+        fetchMock.mockImplementation(async (url: string) => {
+            if (String(url).endsWith('/auth/refresh')) return jsonResponse(200, refreshed);
+            return jsonResponse(200, { status: 'success', data: { liked: true, like_count: 1 } });
+        });
+
+        await Promise.all([LIKE_API.toggle(1, jwt(-60)), LIKE_API.toggle(2, jwt(-60))]);
+
+        expect(fetchMock.mock.calls.filter(call => String(call[0]).endsWith('/auth/refresh'))).toHaveLength(1);
+    });
+});
+
 describe('로그아웃 요청', () => {
     it('토큰이 만료됐어도 갱신하지 않고 세션 만료 알림도 띄우지 않는다', async () => {
         const notifyError = vi.spyOn(notify, 'error');

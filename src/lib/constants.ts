@@ -1,6 +1,5 @@
 export const API_BASE_URL: string = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-// 끝에 / 를 붙이지 않는다(경로와 바로 이어 붙인다).
 export const SITE_URL: string = import.meta.env.VITE_SITE_URL || 'https://blog.tolelom.xyz';
 export const SITE_NAME: string = 'Tolelog';
 export const SITE_DESCRIPTION: string = 'Tolelog - 마크다운 블로그 플랫폼';

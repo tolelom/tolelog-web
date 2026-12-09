@@ -1,6 +1,5 @@
 import type { components } from './api.gen';
 
-// 백엔드 API 의 요청·응답 모양은 api.gen.ts(tolelog-api Swagger 에서 생성)를 따른다.
 type Schemas = components['schemas'];
 
 export type SuccessResponse<T> = Omit<Schemas['dto.SuccessResponse'], 'data'> & { data: T };

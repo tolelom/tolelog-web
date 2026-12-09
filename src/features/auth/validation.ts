@@ -17,7 +17,6 @@ export function isPasswordTooLong(password: string): boolean {
     return utf8ByteLength(password) > PASSWORD_MAX_BYTES;
 }
 
-// 로그인은 길이 상한을 보지 않는다. 가입·변경 때 막았으므로 상한을 넘는 계정은 없다.
 export function passwordError(password: string, { checkMaxBytes = false } = {}): string | null {
     if (!password) return '비밀번호를 입력해주세요.';
     if (charCount(password) < PASSWORD_MIN) return `비밀번호는 ${PASSWORD_MIN}자 이상이어야 합니다.`;

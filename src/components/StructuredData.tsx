@@ -3,7 +3,6 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '../lib/constants';
 import { absoluteSiteUrl } from '../lib/siteUrl';
 
 function jsonLd(data: object): string {
-    // 제목에 </script> 가 들어 있어도 스크립트 태그를 닫지 못하게 < 를 이스케이프한다.
     return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
@@ -81,7 +80,6 @@ export function BlogJsonLd({ description = SITE_DESCRIPTION }: BlogJsonLdProps =
 
 export interface BreadcrumbItem {
     name: string;
-    // 마지막 항목(현재 페이지)도 URL 을 넣는다.
     url: string;
 }
 

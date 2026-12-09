@@ -97,6 +97,15 @@ describe('BlogJsonLd', () => {
     });
 });
 
+describe('JSON-LD script', () => {
+    it('cannot be closed early by a title that contains </script>', () => {
+        render(<BreadcrumbJsonLd items={[{ name: 'x</script><script>alert(1)</script>', url: '/' }]} />);
+        const script = document.querySelector('script[type="application/ld+json"]');
+        expect(script?.textContent).not.toContain('</script');
+        expect(document.querySelectorAll('script[type="application/ld+json"]')).toHaveLength(1);
+    });
+});
+
 describe('BreadcrumbJsonLd', () => {
     it('builds a BreadcrumbList with numbered positions', () => {
         render(

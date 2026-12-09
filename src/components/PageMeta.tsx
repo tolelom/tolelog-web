@@ -1,4 +1,3 @@
-// react-helmet-async 를 직접 쓰지 않고 vite-react-ssg 의 Head 를 써야 prerender 한 HTML 의 <head> 에 들어간다.
 import { Head as Helmet } from 'vite-react-ssg';
 import { useLocation } from 'react-router-dom';
 import { SITE_DESCRIPTION, SITE_NAME } from '../lib/constants';
@@ -7,16 +6,13 @@ import { absoluteSiteUrl } from '../lib/siteUrl';
 type OgType = 'website' | 'article' | 'profile';
 
 interface PageMetaProps {
-    // 비우면 사이트 이름만 쓴다.
     title?: string;
     description?: string;
-    // 비우면 지금 경로를 쓴다. 쿼리를 지운 대표 주소를 주려면 넘긴다.
     canonical?: string;
     ogImage?: string;
     ogType?: OgType;
     noindex?: boolean;
     locale?: string;
-    // ogType 이 article 일 때만 쓴다.
     article?: {
         publishedTime?: string;
         modifiedTime?: string;

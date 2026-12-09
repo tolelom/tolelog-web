@@ -12,7 +12,6 @@ export default function DeletePostModal({ isDeleting, onConfirm, onCancel }: Del
     useModalKeyboard(modalRef, onCancel, 'button:not(:disabled)');
 
     useEffect(() => {
-        // 실수로 지우지 않도록 첫 포커스는 취소 버튼에 둔다. 모달이 그려진 다음 프레임에 옮긴다.
         requestAnimationFrame(() => {
             modalRef.current?.querySelector<HTMLElement>('.btn-delete-cancel')?.focus();
         });

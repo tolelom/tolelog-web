@@ -28,6 +28,17 @@ describe('findPublicPostMeta', () => {
         expect(fetch).toHaveBeenCalledTimes(2);
     });
 
+    it('reads the public list instead of the post detail, so building pages does not count as a view', async () => {
+        vi.mocked(fetch).mockResolvedValueOnce(listPage([7], 1));
+        const findPublicPostMeta = await loadFindPublicPostMeta();
+
+        await findPublicPostMeta(7);
+
+        const url = String(vi.mocked(fetch).mock.calls[0][0]);
+        expect(url).toMatch(/\/api\/v1\/posts\?/);
+        expect(url).not.toMatch(/\/api\/v1\/posts\/7/);
+    });
+
     it('keeps posts from earlier pages when a later page fails', async () => {
         vi.mocked(fetch)
             .mockResolvedValueOnce(listPage([1, 2], 3))

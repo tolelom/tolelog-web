@@ -7,7 +7,6 @@ const DURATIONS: Record<ToastType, number> = { success: 3000, info: 4000, error:
 const MAX_STACK = 3;
 
 interface TimerRecord {
-    // 마우스를 올려 멈춘 동안은 null 이다.
     timeoutId: ReturnType<typeof setTimeout> | null;
     startedAt: number;
     remaining: number;

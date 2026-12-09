@@ -13,7 +13,6 @@ const HEADER = `// 생성된 파일이다. 손으로 고치지 말고 npm run co
 `;
 
 export async function generateTypes(swagger) {
-    // swagger2openapi 가 x-nullable 을 OpenAPI 3 의 nullable 로 바꿔 준다.
     const { openapi } = await swagger2openapi.convertObj(swagger, { patch: true, warnOnly: true });
     const ast = await openapiTS(openapi, { alphabetize: true });
     return HEADER + astToString(ast);

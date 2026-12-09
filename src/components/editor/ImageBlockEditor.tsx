@@ -57,7 +57,6 @@ export default function ImageBlockEditor({ image, onResize, onBlur, focusRef }: 
                         key={preset.label}
                         className={`image-resize-btn ${image.width === preset.width ? 'active' : ''}`}
                         onMouseDown={(e) => {
-                            // 누르는 순간 포커스가 빠져 편집기가 닫히지 않게 막는다.
                             e.preventDefault();
                             onResize(preset.width);
                         }}
@@ -71,7 +70,6 @@ export default function ImageBlockEditor({ image, onResize, onBlur, focusRef }: 
     );
 }
 
-// 드래그 중에는 DOM 너비만 바꾸고, 놓을 때 한 번만 마크다운에 반영한다.
 function trackResizeDrag(startX: number, wrapperEl: HTMLElement, onResize: (width: string) => void) {
     const editorEl = wrapperEl.closest<HTMLElement>('.block-image-editor');
     const availableWidth = editorEl ? editorEl.getBoundingClientRect().width : 0;
