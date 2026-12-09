@@ -13,8 +13,6 @@ export default function RegisterPage() {
         if (token) navigate('/', { replace: true });
     }, [token, navigate]);
 
-    if (token) return null;
-
     return (
         <div className="auth-page">
             <PageMeta title="회원가입" noindex />
