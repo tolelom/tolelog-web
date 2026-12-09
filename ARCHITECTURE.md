@@ -44,6 +44,7 @@ sitemap 주소는 `VITE_SSG_API_URL`, `VITE_API_URL`, https://api.tolelom.xyz �
 ## 지켜야 할 규칙
 
 - 로그인이 필요한 라우트는 `src/privateRoutes.ts`의 `PRIVATE_ROUTE_PATHS`에 넣는다. `App.tsx`가 이 목록으로 `PrivateRoute` 라우트를 만들고 `vite.config.ts`가 미리 렌더링에서 뺀다. 미리 렌더링하지 않은 경로는 nginx가 홈 HTML로 대신 응답해 하이드레이션이 어긋난다.
+- vite-react-ssg 0.9.x는 react-router 6의 `react-router-dom/server.js`를 불러온다. react-router 7에는 이 경로가 없어 `patches/vite-react-ssg+0.9.3.patch`가 `react-router-dom`에서 불러오게 고치고, `npm install` 때 `postinstall`(patch-package)이 적용한다. vite-react-ssg를 올리면 패치가 맞는지 빌드로 확인하고, react-router 7을 지원하면 패치를 지운다.
 - `manualChunks`는 SSR 빌드의 external 모듈과 충돌해 쓰지 않는다. katex는 dynamic import로 따로 나뉜다.
 - `src/types/api.gen.ts`는 생성 파일이라 직접 고치지 않는다. 절차는 `CONTRIBUTING.md` 「API 계약」에 있다.
 - `src/features/posts/slug.ts`의 글 경로는 tolelog-api `internal/permalink`와 같은 결과를 내야 한다.
