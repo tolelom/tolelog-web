@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useAutoSave } from '../useAutoSave';
-import type { PostFormData } from '../../types';
+import { useAutoSave, type PostFormData } from '../useAutoSave';
 
 const TEST_KEY = 'test_draft';
 

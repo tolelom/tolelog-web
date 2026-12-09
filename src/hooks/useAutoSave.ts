@@ -3,9 +3,23 @@ import { STORAGE_KEYS, AUTO_SAVE_DELAY_MS } from '../lib/constants';
 import { notify } from '../lib/notify';
 import { captureException } from '../lib/errorReporting';
 import { formatTimeAgo } from '../lib/format';
-import type { PostFormData, DraftData } from '../types';
 
 const SERVER_SAVE_DELAY_MS = 5000;
+
+export interface DraftData {
+    title: string;
+    content: string;
+    is_public: boolean;
+    tags: string;
+    savedAt: string;
+}
+
+export interface PostFormData {
+    title: string;
+    content: string;
+    is_public: boolean;
+    tags: string;
+}
 
 export type SaveStatus = 'saved' | 'saving' | 'error';
 

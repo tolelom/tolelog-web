@@ -1,6 +1,6 @@
 import hljs from 'highlight.js/lib/common';
 import DOMPurify from 'dompurify';
-import type { Block, FootnoteDefBlock } from '../../types';
+import type { Block, FootnoteDefBlock } from './blocks';
 import { escapeHtml, slugifyHeading } from './text';
 import { parseInlineWithRefs } from './inline';
 import { parseBlocks } from './blocks';

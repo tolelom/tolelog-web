@@ -1,7 +1,7 @@
 import { useEffect, useContext } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import LoginBox from "../components/LoginBox";
+import LoginBox from "../components/auth/LoginBox";
 import PageMeta from "../components/PageMeta";
 import './LoginPage.css';
 

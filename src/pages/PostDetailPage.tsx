@@ -15,7 +15,7 @@ import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useKatexReady } from '../hooks/useKatexReady';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { useToast } from '../hooks/useToast';
-import CommentSection from '../components/CommentSection';
+import CommentSection from '../components/post/CommentSection';
 import PageMeta from '../components/PageMeta';
 import TagChip from '../components/TagChip';
 import { ArticleJsonLd, BreadcrumbJsonLd } from '../components/StructuredData';

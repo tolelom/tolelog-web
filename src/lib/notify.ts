@@ -1,4 +1,14 @@
-import type { ToastApi, ToastOptions } from '../context/ToastContext';
+export interface ToastOptions {
+    duration?: number;
+}
+
+export interface ToastApi {
+    success(message: string, options?: ToastOptions): string;
+    error(message: string, options?: ToastOptions): string;
+    info(message: string, options?: ToastOptions): string;
+    dismiss(id: string): void;
+    dismissAll(): void;
+}
 
 let api: ToastApi | null = null;
 

@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { notify } from '../notify';
-import type { ToastApi } from '../../context/ToastContext';
+import { notify, type ToastApi } from '../notify';
 
 function makeApi(): ToastApi {
     return {

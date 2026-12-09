@@ -30,12 +30,12 @@ sitemap 주소는 `VITE_SSG_API_URL`, `VITE_API_URL`, https://api.tolelom.xyz �
 | `src/App.tsx` | 라우트 정의. 공개 라우트는 SSG 대상, 인증 라우트는 `PrivateRoute` |
 | `src/privateRoutes.ts` | 로그인이 필요한 라우트 경로 목록. `App.tsx`와 `vite.config.ts`가 함께 쓴다 |
 | `src/pages` | 화면 단위 컴포넌트(홈, 글 상세, 에디터, 시리즈, 프로필, 설정 등) |
-| `src/components` | 에디터, 댓글, 내비게이션, 메타 태그 등 공용 컴포넌트 |
+| `src/components` | 여러 화면이 쓰는 컴포넌트와 앱 틀(내비게이션, 메타 태그, 토스트 등). 화면 하나에서만 쓰는 컴포넌트는 `editor/`, `post/`, `auth/`, `profile/`, `home/` |
 | `src/context` | 인증, 테마, 토스트 상태 |
 | `src/hooks` | 자동 저장, 목차, 좋아요, 시리즈 내비게이션 등 |
 | `src/lib` | 도메인과 무관한 기반 코드: `api/`(API 클라이언트·캐시·서버 입력 한도), 설정 상수, 토스트 알림, 오류 보고, 날짜 형식, 주소 헬퍼 |
-| `src/features` | 컴포넌트·훅이 아닌 기능별 로직: `markdown/`(파서·렌더러, highlight.js·KaTeX·DOMPurify), `posts/`(목록·메타·요약·슬러그·태그·입력 검사), `images/`(Canvas 리사이즈·압축·업로드), `auth/`(입력 검사) |
-| `src/types` | API 타입(`api.gen.ts` 생성 파일의 별칭)과 마크다운 블록·에디터 타입 |
+| `src/features` | 컴포넌트·훅이 아닌 기능별 로직: `markdown/`(파서·렌더러, highlight.js·KaTeX·DOMPurify, 이미지 줄 문법, 편집 서식 기호), `posts/`(목록·메타·요약·슬러그·태그·입력 검사), `images/`(Canvas 리사이즈·압축·업로드), `auth/`(입력 검사) |
+| `src/types` | API 타입(`api.gen.ts` 생성 파일의 별칭) |
 | `api-contract/swagger.json` | tolelog-api Swagger 사본(API 계약) |
 | `vite.config.ts` | SSG 대상 경로 결정(sitemap 조회, 인증 라우트 제외) |
 | `scripts/decode-ssg-filenames.mjs` | 미리 렌더링한 파일 이름의 퍼센트 인코딩을 풀어 한글 경로를 nginx가 찾게 한다 |

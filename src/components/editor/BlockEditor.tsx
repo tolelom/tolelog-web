@@ -1,11 +1,9 @@
 import React, { useState, useRef, useEffect, useCallback, useImperativeHandle, forwardRef } from 'react';
-import { parseBlocks, renderBlock } from '../features/markdown';
-import { validateImageFile, compressImage, uploadImageToServer } from '../features/images/imageUpload';
-import { useCopyCodeBlock } from '../hooks/useCopyCodeBlock';
+import { parseBlocks, renderBlock, FORMAT_MARKS, SHORTCUT_FORMATS, parseImageLine, withImageWidth } from '../../features/markdown';
+import { validateImageFile, compressImage, uploadImageToServer } from '../../features/images/imageUpload';
+import { useCopyCodeBlock } from '../../hooks/useCopyCodeBlock';
 import DOMPurify from 'dompurify';
-import { FORMAT_MARKS, SHORTCUT_FORMATS } from './editorFormats';
-import ImageBlockEditor from './blockEditor/ImageBlockEditor';
-import { parseImageLine, withImageWidth } from './blockEditor/imageMarkdown';
+import ImageBlockEditor from './ImageBlockEditor';
 import './BlockEditor.css';
 
 const BLOCK_SEPARATOR = '\n\n';
