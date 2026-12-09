@@ -36,6 +36,25 @@ describe('ImageUploadButton', () => {
         expect(onImageInsert).not.toHaveBeenCalled();
     });
 
+    it('로그인하지 않았으면 압축하기 전에 로그인이 필요하다고 알린다', async () => {
+        const { container } = renderWithProviders(<ImageUploadButton onImageInsert={vi.fn()} />, { authValue: { token: null } });
+        const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+        fireEvent.change(input, { target: { files: [makeFile()] } });
+
+        expect(await screen.findByText('로그인이 필요합니다.')).toBeInTheDocument();
+        expect(imageUpload.compressImage).not.toHaveBeenCalled();
+    });
+
+    it('올릴 수 없는 파일이면 압축하지 않고 이유를 알린다', async () => {
+        vi.mocked(imageUpload.validateImageFile).mockReturnValue({ valid: false, error: '지원하지 않는 형식입니다.' });
+        const { container } = renderWithProviders(<ImageUploadButton onImageInsert={vi.fn()} />, { authValue: { token: 'T' } });
+        const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+        fireEvent.change(input, { target: { files: [makeFile()] } });
+
+        expect(await screen.findByText('지원하지 않는 형식입니다.')).toBeInTheDocument();
+        expect(imageUpload.compressImage).not.toHaveBeenCalled();
+    });
+
     it('업로드 성공 시 onImageInsert를 fullUrl과 파일명으로 호출한다', async () => {
         vi.mocked(imageUpload.uploadImageToServer).mockResolvedValueOnce('https://api.example.com/uploads/abc.png');
         const onImageInsert = vi.fn();
