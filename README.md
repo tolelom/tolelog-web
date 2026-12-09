@@ -33,7 +33,7 @@ npm run dev
 |---|---|
 | 개발 서버 | http://localhost:5173 |
 
-`.env.example`과 개발 서버 프록시는 API를 http://localhost:3000으로 봅니다. tolelog-api를 `PORT=3000`으로 띄우거나 `VITE_API_URL`을 바꿉니다.
+`.env.example`은 API를 http://localhost:3000으로 봅니다. tolelog-api를 `PORT=3000`으로 띄우거나 `VITE_API_URL`을 바꿉니다.
 
 ## 문서
 
