@@ -39,9 +39,9 @@ npm run dev
 
 | 문서 | 내용 |
 |---|---|
-| `ARCHITECTURE.md` | 시스템 구성, 미리 렌더링, 폴더 구성과 지켜야 할 규칙 |
-| `api-contract/swagger.json` | tolelog-api Swagger 사본(API 계약) |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 시스템 구성, 미리 렌더링, 폴더 구성과 지켜야 할 규칙 |
+| [api-contract/swagger.json](api-contract/swagger.json) | tolelog-api Swagger 사본(API 계약) |
 
 ## 기여
 
-개발 명령, API 계약 동기화 절차, 배포 흐름은 `CONTRIBUTING.md`에 있습니다.
+개발 명령, API 계약 동기화 절차, 배포 흐름은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있습니다.
