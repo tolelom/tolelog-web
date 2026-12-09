@@ -28,6 +28,7 @@ sitemap 주소는 `VITE_SSG_API_URL`, `VITE_API_URL`, https://api.tolelom.xyz �
 | 경로 | 책임 |
 |---|---|
 | `src/App.tsx` | 라우트 정의. 공개 라우트는 SSG 대상, 인증 라우트는 `PrivateRoute` |
+| `src/privateRoutes.ts` | 로그인이 필요한 라우트 경로 목록. `App.tsx`와 `vite.config.ts`가 함께 쓴다 |
 | `src/pages` | 화면 단위 컴포넌트(홈, 글 상세, 에디터, 시리즈, 프로필, 설정 등) |
 | `src/components` | 에디터, 댓글, 내비게이션, 메타 태그 등 공용 컴포넌트 |
 | `src/context` | 인증, 테마, 토스트 상태 |
@@ -38,10 +39,11 @@ sitemap 주소는 `VITE_SSG_API_URL`, `VITE_API_URL`, https://api.tolelom.xyz �
 | `api-contract/swagger.json` | tolelog-api Swagger 사본(API 계약) |
 | `vite.config.ts` | SSG 대상 경로 결정(sitemap 조회, 인증 라우트 제외) |
 | `scripts/decode-ssg-filenames.mjs` | 미리 렌더링한 파일 이름의 퍼센트 인코딩을 풀어 한글 경로를 nginx가 찾게 한다 |
-| `nginx.conf`, `nginx/` | 정적 파일 서빙, gzip, 캐시, 보안 헤더 |
+| `nginx.conf` | 정적 파일 서빙, gzip, 캐시. 보안 헤더는 운영 프록시(server-config의 Traefik)가 붙인다 |
 
 ## 지켜야 할 규칙
 
-- 로그인이 필요한 라우트를 추가하면 `vite.config.ts`의 `PRIVATE_ROUTES`에도 넣는다. 미리 렌더링하지 않은 경로는 nginx가 홈 HTML로 대신 응답해 하이드레이션이 어긋난다.
+- 로그인이 필요한 라우트는 `src/privateRoutes.ts`의 `PRIVATE_ROUTE_PATHS`에 넣는다. `App.tsx`가 이 목록으로 `PrivateRoute` 라우트를 만들고 `vite.config.ts`가 미리 렌더링에서 뺀다. 미리 렌더링하지 않은 경로는 nginx가 홈 HTML로 대신 응답해 하이드레이션이 어긋난다.
+- `manualChunks`는 SSR 빌드의 external 모듈과 충돌해 쓰지 않는다. katex는 dynamic import로 따로 나뉜다.
 - `src/types/api.gen.ts`는 생성 파일이라 직접 고치지 않는다. 절차는 `CONTRIBUTING.md` 「API 계약」에 있다.
 - `src/features/posts/slug.ts`의 글 경로는 tolelog-api `internal/permalink`와 같은 결과를 내야 한다.

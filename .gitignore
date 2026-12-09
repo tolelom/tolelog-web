@@ -1,7 +1,6 @@
 # Logs
 logs
 *.log
-npm-debug.log*
 
 node_modules
 dist
@@ -11,8 +10,6 @@ coverage
 
 # Environment variables
 .env
-.env.local
-.env.*.local
 
 # TypeScript incremental build info
 *.tsbuildinfo

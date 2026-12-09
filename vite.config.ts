@@ -1,15 +1,11 @@
 /// <reference types="vitest" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { PRIVATE_ROUTE_PATHS } from './src/privateRoutes'
 
 // 로그인이 필요한 라우트는 prerender 하지 않는다. 로그인·회원가입은 공개 폼이라 prerender 한다.
 // prerender 하지 않은 경로는 nginx 가 홈 HTML 로 폴백해 하이드레이션이 어긋난다.
-const PRIVATE_ROUTES = new Set<string>([
-  'settings',
-  'drafts',
-  'editor',
-  'editor_private',
-]);
+const PRIVATE_ROUTES = new Set<string>(PRIVATE_ROUTE_PATHS);
 
 // vite-react-ssg 는 경로를 앞 / 없이('login') 넘긴다.
 function normalizePath(p: string): string {
@@ -50,20 +46,6 @@ async function discoverDynamicRoutes(): Promise<string[]> {
 
 export default defineConfig({
   plugins: [react()],
-  server: {
-    port: 5173,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        changeOrigin: true,
-        secure: false,
-        rewrite: (path) => path.replace(/^\/api/, '')
-      }
-    }
-  },
-  build: {
-    // manualChunks 는 SSR 빌드의 external 모듈과 충돌해 쓰지 않는다. katex 는 dynamic import 로 따로 나뉜다.
-  },
   // Node 에서 ESM/CJS 로 불러오다 깨지는 라이브러리는 SSR 번들에 넣는다.
   ssr: {
     noExternal: ['highlight.js', 'dompurify', 'react-helmet-async'],
@@ -74,9 +56,7 @@ export default defineConfig({
         const norm = normalizePath(p);
         if (norm === '*') return false;
         if (norm.includes(':')) return false;
-        if (PRIVATE_ROUTES.has(norm)) return false;
-        if (norm.startsWith('editor/') || norm.startsWith('editor')) return false;
-        return true;
+        return !PRIVATE_ROUTES.has(norm);
       });
       const discovered = (await discoverDynamicRoutes()).map(normalizePath);
       const all = new Set<string>([...staticPublic.map(normalizePath), ...discovered]);
