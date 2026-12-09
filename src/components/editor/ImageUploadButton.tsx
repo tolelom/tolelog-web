@@ -15,40 +15,27 @@ export default function ImageUploadButton({ onImageInsert }: ImageUploadButtonPr
     const [error, setError] = useState<string>('');
     const { token } = useContext(AuthContext);
 
-    const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
+    const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
         if (!file) return;
+        const validation = validateImageFile(file);
+        if (!validation.valid) {
+            setError(validation.error ?? '유효하지 않은 이미지입니다.');
+            return;
+        }
+        if (!token) {
+            setError('로그인이 필요합니다.');
+            return;
+        }
 
         setError('');
         setIsLoading(true);
-
         try {
-            const validation = validateImageFile(file);
-            if (!validation.valid) {
-                setError(validation.error ?? '유효하지 않은 이미지입니다.');
-                setIsLoading(false);
-                return;
-            }
-
-            const compressedFile = await compressImage(file);
-
-            if (!token) {
-                setError('로그인이 필요합니다.');
-                setIsLoading(false);
-                return;
-            }
-            const fullUrl = await uploadImageToServer(compressedFile, token);
-
-            if (onImageInsert) {
-                onImageInsert(fullUrl, file.name);
-            }
-
-            if (fileInputRef.current) {
-                fileInputRef.current.value = '';
-            }
+            const imageUrl = await uploadImageToServer(await compressImage(file), token);
+            onImageInsert?.(imageUrl, file.name);
+            if (fileInputRef.current) fileInputRef.current.value = '';
         } catch (err: unknown) {
-            const message = errorMessage(err, '이미지 업로드 중 오류가 발생했습니다.');
-            setError(message);
+            setError(errorMessage(err, '이미지 업로드 중 오류가 발생했습니다.'));
             captureException(err, { source: 'ImageUploadButton' });
         } finally {
             setIsLoading(false);
