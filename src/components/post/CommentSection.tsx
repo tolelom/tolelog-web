@@ -7,6 +7,7 @@ import { resolveAssetUrl } from '../../lib/assetUrl';
 import { formatDate } from '../../lib/format';
 import { COMMENT_MAX } from '../../lib/api/limits';
 import type { Comment } from '../../types';
+import { errorMessage } from '../../lib/errorMessage';
 import './CommentSection.css';
 
 interface CommentSectionProps {
@@ -34,7 +35,7 @@ export default memo(function CommentSection({ postId }: CommentSectionProps) {
         } catch (err: unknown) {
             if (err instanceof Error && err.name === 'AbortError') return;
             // "댓글 없음"과 구분되도록 실패는 재시도 버튼과 함께 목록 자리에 보인다.
-            setLoadError(err instanceof Error ? err.message : '댓글을 불러오지 못했습니다.');
+            setLoadError(errorMessage(err, '댓글을 불러오지 못했습니다.'));
         }
     }, [postId, token]);
 
@@ -57,7 +58,7 @@ export default memo(function CommentSection({ postId }: CommentSectionProps) {
             await fetchComments();
             toast.success('댓글을 작성했습니다.');
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : '댓글 작성에 실패했습니다.';
+            const msg = errorMessage(err, '댓글 작성에 실패했습니다.');
             setError(msg);
         } finally {
             setIsSubmitting(false);
@@ -71,7 +72,7 @@ export default memo(function CommentSection({ postId }: CommentSectionProps) {
             await fetchComments();
             toast.success('댓글을 삭제했습니다.');
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : '댓글 삭제에 실패했습니다.';
+            const msg = errorMessage(err, '댓글 삭제에 실패했습니다.');
             setError(msg);
         }
     };

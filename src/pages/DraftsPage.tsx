@@ -6,6 +6,7 @@ import type { PostListItem } from '../types';
 import { formatDate } from '../lib/format';
 import { useToast } from '../hooks/useToast';
 import PageMeta from '../components/PageMeta';
+import { errorMessage } from '../lib/errorMessage';
 import './DraftsPage.css';
 
 export default function DraftsPage() {
@@ -23,7 +24,7 @@ export default function DraftsPage() {
         setError(null);
         POST_API.getDrafts(token)
             .then(res => setDrafts(res.data))
-            .catch(err => setError(err instanceof Error ? err.message : '초안 목록을 불러오지 못했습니다'))
+            .catch(err => setError(errorMessage(err, '초안 목록을 불러오지 못했습니다')))
             .finally(() => setIsLoading(false));
     }, [token]);
 

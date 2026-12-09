@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { POST_API, SERIES_API } from '../lib/api';
 import { STORAGE_KEYS } from '../lib/constants';
-import { invalidateCache } from '../lib/api/cache';
+import { invalidatePostCaches } from '../lib/api/cache';
+import { errorMessage } from '../lib/errorMessage';
 import { postLimitError } from '../features/posts/validation';
 import { useAutoSave, type SaveStatus, type PostFormData, type DraftData } from '../hooks/useAutoSave';
 import { useToast } from '../hooks/useToast';
@@ -20,7 +21,7 @@ import PreviewModal from '../components/editor/PreviewModal';
 import DraftRestorePrompt from '../components/editor/DraftRestorePrompt';
 import { FORMAT_MARKS, type FormatType } from '../features/markdown';
 import type { ApiError } from '../lib/api/client';
-import { Series } from '../types';
+import type { Post, Series } from '../types';
 import 'highlight.js/styles/atom-one-dark.css';
 import './EditorPage.css';
 
@@ -30,11 +31,10 @@ const UNTITLED = '제목 없음';
 
 const SAVE_STATUS_VIEW: Record<SaveStatus, { className: string; label: string }> = {
     saving: { className: 'saving', label: '저장 중...' },
-    saved: { className: 'saved', label: '\u2713 저장됨' },
-    error: { className: 'error', label: '\u2717 저장 실패' },
+    saved: { className: 'saved', label: '✓ 저장됨' },
+    error: { className: 'error', label: '✗ 저장 실패' },
 };
 
-// 편집 대상 글이 바뀌면(새 글 ↔ 글 수정) 이전 글의 입력·임시저장 상태를 버리도록 새로 마운트한다.
 export default function EditorPage() {
     const { postId } = useParams<{ postId: string }>();
     return <PostEditor key={postId ?? 'new'} postId={postId} />;
@@ -48,7 +48,6 @@ function PostEditor({ postId }: { postId: string | undefined }) {
     const imageInsertRef = useRef<InsertImage | null>(null);
     const editorRef = useRef<BlockEditorHandle | null>(null);
     const [formData, setFormData] = useState<PostFormData>(EMPTY_FORM);
-    // 불러온 글(새 글이면 빈 양식). 이것과 같으면 고친 게 없으므로 임시저장하지 않는다.
     const [baseline, setBaseline] = useState<PostFormData>(EMPTY_FORM);
     const [isSaving, setIsSaving] = useState<boolean>(false);
     const [isLoading, setIsLoading] = useState<boolean>(!!postId);
@@ -57,25 +56,21 @@ function PostEditor({ postId }: { postId: string | undefined }) {
     const [draftInfo, setDraftInfo] = useState<DraftData | null>(null);
     const [userSeries, setUserSeries] = useState<Series[]>([]);
     const [selectedSeriesId, setSelectedSeriesId] = useState<string>('');
-    // 불러온 글이 속해 있던 시리즈. 저장할 때 "시리즈 없음"으로 바뀌었으면 여기서 뺀다.
     const [loadedSeriesId, setLoadedSeriesId] = useState<string>('');
     const [showPreview, setShowPreview] = useState<boolean>(false);
     const isEditMode = !!postId;
-    // 초안을 열었으면 저장이 곧 발행이 되지 않도록 임시저장과 발행을 나눈다.
     const [loadedStatus, setLoadedStatus] = useState<string | undefined>(undefined);
     const isEditingDraft = isEditMode && loadedStatus === 'draft';
 
     useReturnFocus(showRestorePrompt);
     useReturnFocus(showPreview);
-
-    // 미리보기는 renderMarkdown 을 렌더마다 부르므로, KaTeX 가 늦게 로드되면 다시 그리게만 한다.
     useKatexReady();
 
     useEffect(() => {
         if (!userId) return;
         const controller = new AbortController();
         SERIES_API.getUserSeries(userId, { signal: controller.signal, token })
-            .then(res => { if (res.status === 'success') setUserSeries(res.data || []); })
+            .then(response => { if (response.status === 'success') setUserSeries(response.data || []); })
             .catch((err) => console.warn('editor: failed to load user series:', err));
         return () => controller.abort();
     }, [userId, token]);
@@ -86,76 +81,60 @@ function PostEditor({ postId }: { postId: string | undefined }) {
     const { saveStatus, loadDraft, clearDraft, hasDraft, getFormattedSaveTime } = useAutoSave(formData, draftKey, serverSaveOptions, baseline);
 
     useEffect(() => {
-        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+        const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
             if (formData.title || formData.content) {
-                e.preventDefault();
+                event.preventDefault();
             }
         };
-        window.addEventListener('beforeunload', handleBeforeUnload);
-        return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+        window.addEventListener('beforeunload', warnBeforeLeaving);
+        return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
     }, [formData.title, formData.content]);
 
     useEffect(() => {
-        const controller = new AbortController();
         const offerDraftRestore = () => {
             if (!hasDraft()) return;
             setDraftInfo(loadDraft());
             setShowRestorePrompt(true);
         };
+        const showPost = (post: Post) => {
+            if (userId && post.user_id !== userId) {
+                navigate(postPath(post), { replace: true });
+                return;
+            }
+            const loaded = toFormData(post);
+            setFormData(loaded);
+            setBaseline(loaded);
+            setLoadedStatus(post.status);
+            if (post.series) {
+                const seriesId = String(post.series.series_id);
+                setSelectedSeriesId(seriesId);
+                setLoadedSeriesId(seriesId);
+            }
+            offerDraftRestore();
+        };
 
-        if (postId) {
-            const loadPost = async () => {
-                try {
-                    setIsLoading(true);
-                    const response = await POST_API.getPost(postId, { signal: controller.signal, token: tokenRef.current ?? undefined });
-                    if (response.status === 'success') {
-                        const post = response.data;
-                        if (userId && post.user_id !== userId) {
-                            navigate(postPath(post), { replace: true });
-                            return;
-                        }
-                        const loaded = {
-                            title: post.title,
-                            content: post.content,
-                            is_public: post.is_public,
-                            tags: post.tags || '',
-                        };
-                        setFormData(loaded);
-                        setBaseline(loaded);
-                        setLoadedStatus(post.status);
-                        if (post.series) {
-                            setSelectedSeriesId(String(post.series.series_id));
-                            setLoadedSeriesId(String(post.series.series_id));
-                        }
-                        offerDraftRestore();
-                    } else {
-                        setError('글을 불러올 수 없습니다.');
-                    }
-                } catch (err: unknown) {
-                    if (err instanceof Error && err.name === 'AbortError') return;
-                    setError(err instanceof Error ? err.message : '글 불러오기에 실패했습니다.');
-                } finally {
-                    setIsLoading(false);
-                }
-            };
-            loadPost();
-        } else {
+        if (!postId) {
             offerDraftRestore();
             setIsLoading(false);
+            return;
         }
-
+        const controller = new AbortController();
+        setIsLoading(true);
+        POST_API.getPost(postId, { signal: controller.signal, token: tokenRef.current ?? undefined })
+            .then(response => {
+                if (response.status === 'success') showPost(response.data);
+                else setError('글을 불러올 수 없습니다.');
+            })
+            .catch((err: unknown) => {
+                if (err instanceof Error && err.name === 'AbortError') return;
+                setError(errorMessage(err, '글 불러오기에 실패했습니다.'));
+            })
+            .finally(() => setIsLoading(false));
         return () => controller.abort();
     }, [postId, hasDraft, loadDraft, navigate, userId, tokenRef]);
 
     const handleRestoreDraft = () => {
-        if (draftInfo) {
-            setFormData({
-                title: draftInfo.title,
-                content: draftInfo.content,
-                is_public: draftInfo.is_public,
-                tags: draftInfo.tags || '',
-            });
-        }
+        if (draftInfo) setFormData(toFormData(draftInfo));
         setShowRestorePrompt(false);
     };
 
@@ -165,19 +144,13 @@ function PostEditor({ postId }: { postId: string | undefined }) {
         setDraftInfo(null);
     };
 
-    const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-        const { name, value, type, checked } = e.target;
-        setFormData((prev) => ({
-            ...prev,
-            [name]: type === 'checkbox' ? checked : value,
-        }));
+    const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+        const { name, value, type, checked } = event.target;
+        setFormData(previous => ({ ...previous, [name]: type === 'checkbox' ? checked : value }));
     };
 
-    const handleContentChange = (newContent: string) => {
-        setFormData((prev) => ({
-            ...prev,
-            content: newContent,
-        }));
+    const handleContentChange = (content: string) => {
+        setFormData(previous => ({ ...previous, content }));
     };
 
     const handleImageInsert: InsertImage = (src, fileName) => {
@@ -188,7 +161,72 @@ function PostEditor({ postId }: { postId: string | undefined }) {
         editorRef.current?.wrapSelection(...FORMAT_MARKS[type]);
     };
 
-    // 실패해도 글은 이미 저장됐으므로 알리기만 하고 넘어간다.
+    const handleSave = async () => {
+        const problem = publishProblem(formData);
+        if (problem) {
+            setError(problem);
+            return;
+        }
+        const authToken = requireLogin();
+        if (!authToken) return;
+
+        setIsSaving(true);
+        setError('');
+        const serverDraftId = await beginPublish();
+        try {
+            const savedPostId = await savePost(postId ?? serverDraftId, authToken);
+            if (savedPostId) await syncSeries(savedPostId, authToken);
+            invalidatePostCaches();
+            finishSave(savedPostId);
+        } catch (err: unknown) {
+            cancelPublish();
+            if (leaveOnExpiredSession(err)) return;
+            showSaveFailure(errorMessage(err, '글 저장에 실패했습니다'));
+            setIsSaving(false);
+        }
+    };
+
+    const handleSaveDraft = async () => {
+        if (!postId) return;
+        const problem = draftProblem(formData);
+        if (problem) {
+            setError(problem);
+            return;
+        }
+        const authToken = requireLogin();
+        if (!authToken) return;
+
+        setIsSaving(true);
+        setError('');
+        try {
+            await POST_API.saveDraft(postId, formData.title.trim() || UNTITLED, formData.content, formData.tags, authToken, formData.is_public);
+            setBaseline(formData);
+            clearDraft();
+            toast.success('임시저장했습니다');
+        } catch (err: unknown) {
+            if (leaveOnExpiredSession(err)) return;
+            showSaveFailure(errorMessage(err, '임시저장에 실패했습니다'));
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const requireLogin = (): string | null => {
+        if (token) return token;
+        setError('로그인이 필요합니다');
+        navigate('/login');
+        return null;
+    };
+
+    const savePost = async (targetPostId: string | number | null, authToken: string): Promise<number | undefined> => {
+        const { title, content, is_public: isPublic, tags } = formData;
+        const response = targetPostId
+            ? await POST_API.updatePost(targetPostId, title, content, isPublic, authToken, tags)
+            : await POST_API.createPost(title, content, isPublic, authToken, tags);
+        if (response.status !== 'success') throw new Error('글 저장에 실패했습니다');
+        return targetPostId ? Number(targetPostId) : response.data?.id;
+    };
+
     const syncSeries = async (savedPostId: number, authToken: string) => {
         try {
             if (selectedSeriesId) {
@@ -197,139 +235,31 @@ function PostEditor({ postId }: { postId: string | undefined }) {
                 await SERIES_API.removePost(loadedSeriesId, savedPostId, authToken);
             }
         } catch (err: unknown) {
-            const reason = err instanceof Error ? err.message : '';
+            const reason = errorMessage(err, '');
             toast.error(`글은 저장했지만 시리즈에 반영하지 못했습니다${reason ? `: ${reason}` : ''}`);
         }
     };
 
-    const handleSave = async () => {
-        if (!formData.title.trim()) {
-            setError('제목을 입력해주세요');
-            return;
-        }
-        if (!formData.content.trim()) {
-            setError('내용을 입력해주세요');
-            return;
-        }
-        const limitError = postLimitError(formData);
-        if (limitError) {
-            setError(limitError);
-            return;
-        }
-        if (!token) {
-            setError('로그인이 필요합니다');
-            navigate('/login');
-            return;
-        }
-
-        setIsSaving(true);
-        setError('');
-        const serverDraftId = await beginPublish();
-
-        try {
-            const targetPostId = isEditMode ? postId : serverDraftId;
-
-            let response;
-            if (targetPostId) {
-                response = await POST_API.updatePost(
-                    targetPostId,
-                    formData.title,
-                    formData.content,
-                    formData.is_public,
-                    token,
-                    formData.tags
-                );
-            } else {
-                response = await POST_API.createPost(
-                    formData.title,
-                    formData.content,
-                    formData.is_public,
-                    token,
-                    formData.tags
-                );
-            }
-
-            if (response.status !== 'success') {
-                throw new Error('글 저장에 실패했습니다');
-            }
-
-            const savedPostId = targetPostId ? Number(targetPostId) : response.data?.id;
-            if (savedPostId) await syncSeries(savedPostId, token);
-
-            invalidateCache('posts:');
-            invalidateCache('search:');
-
-            const successMsg = isEditingDraft ? '글을 발행했습니다' : isEditMode ? '글이 수정되었습니다' : '글이 저장되었습니다';
-            toast.success(successMsg);
-            clearDraft();
-
-            const targetPath = savedPostId ? postPath({ id: savedPostId, title: formData.title }) : '/';
-            setTimeout(() => navigate(targetPath), NAVIGATE_AFTER_SAVE_MS);
-        } catch (err: unknown) {
-            cancelPublish();
-            if ((err as ApiError).status === 401) {
-                // 세션 만료 토스트는 request() 가 이미 띄웠다.
-                navigate('/login');
-                return;
-            }
-            const msg = err instanceof Error ? err.message : '글 저장에 실패했습니다';
-            toast.error(msg);
-            setError(msg);
-            setIsSaving(false);
-        }
+    const finishSave = (savedPostId: number | undefined) => {
+        toast.success(isEditingDraft ? '글을 발행했습니다' : isEditMode ? '글이 수정되었습니다' : '글이 저장되었습니다');
+        clearDraft();
+        const savedPath = savedPostId ? postPath({ id: savedPostId, title: formData.title }) : '/';
+        setTimeout(() => navigate(savedPath), NAVIGATE_AFTER_SAVE_MS);
     };
 
-    const handleSaveDraft = async () => {
-        if (!postId) return;
-        if (!formData.content.trim()) {
-            setError('내용을 입력해주세요');
-            return;
-        }
-        const limitError = postLimitError(formData);
-        if (limitError) {
-            setError(limitError);
-            return;
-        }
-        if (!token) {
-            setError('로그인이 필요합니다');
-            navigate('/login');
-            return;
-        }
+    const leaveOnExpiredSession = (err: unknown): boolean => {
+        if ((err as ApiError).status !== 401) return false;
+        navigate('/login');
+        return true;
+    };
 
-        setIsSaving(true);
-        setError('');
-        try {
-            await POST_API.saveDraft(
-                postId,
-                formData.title.trim() || UNTITLED,
-                formData.content,
-                formData.tags || '',
-                token,
-                formData.is_public,
-            );
-            setBaseline(formData);
-            clearDraft();
-            toast.success('임시저장했습니다');
-        } catch (err: unknown) {
-            if ((err as ApiError).status === 401) {
-                navigate('/login');
-                return;
-            }
-            const msg = err instanceof Error ? err.message : '임시저장에 실패했습니다';
-            toast.error(msg);
-            setError(msg);
-        } finally {
-            setIsSaving(false);
-        }
+    const showSaveFailure = (message: string) => {
+        toast.error(message);
+        setError(message);
     };
 
     const handleCancel = () => {
-        if (isEditMode && postId) {
-            // 제목을 고치다 취소해도 글 상세가 주소를 저장된 제목으로 다시 맞춘다.
-            navigate(postPath({ id: Number(postId), title: formData.title }));
-        } else {
-            navigate('/');
-        }
+        navigate(postId ? postPath({ id: Number(postId), title: formData.title }) : '/');
     };
 
     if (isLoading) {
@@ -357,7 +287,7 @@ function PostEditor({ postId }: { postId: string | undefined }) {
 
             {error && <div className="error-message">{error}</div>}
 
-            <form className="editor-form" onSubmit={(e) => e.preventDefault()}>
+            <form className="editor-form" onSubmit={(event) => event.preventDefault()}>
                 <div className="title-section">
                     <input
                         type="text"
@@ -372,7 +302,7 @@ function PostEditor({ postId }: { postId: string | undefined }) {
 
                 <TagAutocompleteInput
                     value={formData.tags}
-                    onChange={(tags) => setFormData(prev => ({ ...prev, tags }))}
+                    onChange={(tags) => setFormData(previous => ({ ...previous, tags }))}
                 />
 
                 {userSeries.length > 0 && (
@@ -380,11 +310,11 @@ function PostEditor({ postId }: { postId: string | undefined }) {
                         <select
                             className="series-select"
                             value={selectedSeriesId}
-                            onChange={(e) => setSelectedSeriesId(e.target.value)}
+                            onChange={(event) => setSelectedSeriesId(event.target.value)}
                         >
                             <option value="">시리즈 없음</option>
-                            {userSeries.map(s => (
-                                <option key={s.id} value={String(s.id)}>{s.title}</option>
+                            {userSeries.map(series => (
+                                <option key={series.id} value={String(series.id)}>{series.title}</option>
                             ))}
                         </select>
                     </div>
@@ -477,4 +407,18 @@ function PostEditor({ postId }: { postId: string | undefined }) {
             )}
         </div>
     );
+}
+
+function toFormData(source: Pick<PostFormData, 'title' | 'content' | 'is_public'> & { tags?: string | null }): PostFormData {
+    return { title: source.title, content: source.content, is_public: source.is_public, tags: source.tags || '' };
+}
+
+function publishProblem(form: PostFormData): string | null {
+    if (!form.title.trim()) return '제목을 입력해주세요';
+    return draftProblem(form);
+}
+
+function draftProblem(form: PostFormData): string | null {
+    if (!form.content.trim()) return '내용을 입력해주세요';
+    return postLimitError(form);
 }

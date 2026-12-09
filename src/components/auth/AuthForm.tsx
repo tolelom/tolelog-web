@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { FormErrors } from '../../features/auth/validation';
+import { errorMessage } from '../../lib/errorMessage';
 import './AuthForm.css';
 
 interface AuthFormField {
@@ -51,7 +52,7 @@ export default function AuthForm({ title, fields, submitLabel, loadingLabel, onS
         try {
             await onSubmit(formData);
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : '오류가 발생했습니다';
+            const message = errorMessage(error, '오류가 발생했습니다');
             setErrors({ general: message });
         } finally {
             setIsLoading(false);

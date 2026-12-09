@@ -4,6 +4,7 @@ import { SERIES_API } from '../../lib/api';
 import SeriesFormModal from './SeriesFormModal';
 import { notify as toast } from '../../lib/notify';
 import { Series } from '../../types';
+import { errorMessage } from '../../lib/errorMessage';
 
 interface ProfileSeriesSectionProps {
     // 프로필 통계도 같은 목록을 보여 주므로 부모가 가진다.
@@ -59,7 +60,7 @@ export default function ProfileSeriesSection({
             toast.success('시리즈를 삭제했습니다.');
             await refreshSeriesList();
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : '시리즈 삭제에 실패했습니다.';
+            const msg = errorMessage(err, '시리즈 삭제에 실패했습니다.');
             setSeriesError(msg);
             toast.error(msg);
             setDeletingSeriesId(null);
