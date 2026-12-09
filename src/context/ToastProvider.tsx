@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-    ToastContext,
-    type ToastApi,
-    type ToastItem,
-    type ToastOptions,
-    type ToastType,
-} from './ToastContext';
+import { ToastContext, type ToastItem, type ToastType } from './ToastContext';
 import { ToastContainer } from '../components/ToastContainer';
-import { notify } from '../lib/notify';
+import { notify, type ToastApi, type ToastOptions } from '../lib/notify';
 
 const DURATIONS: Record<ToastType, number> = { success: 3000, info: 4000, error: 6000 };
 const MAX_STACK = 3;

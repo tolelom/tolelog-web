@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import type { ToastApi } from '../lib/notify';
 
 export type ToastType = 'success' | 'error' | 'info';
 
@@ -8,18 +9,6 @@ export interface ToastItem {
     message: string;
     createdAt: number;
     duration: number;
-}
-
-export interface ToastOptions {
-    duration?: number;
-}
-
-export interface ToastApi {
-    success(message: string, options?: ToastOptions): string;
-    error(message: string, options?: ToastOptions): string;
-    info(message: string, options?: ToastOptions): string;
-    dismiss(id: string): void;
-    dismissAll(): void;
 }
 
 export interface ToastContextValue {

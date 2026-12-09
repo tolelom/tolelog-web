@@ -1,5 +1,5 @@
 import type { FocusEvent, KeyboardEvent, MouseEvent, Ref, TouchEvent } from 'react';
-import type { ImageLine } from './imageMarkdown';
+import type { ImageLine } from '../../features/markdown';
 
 const SIZE_PRESETS: { label: string; width: string | null }[] = [
     { label: '작게', width: '25%' },

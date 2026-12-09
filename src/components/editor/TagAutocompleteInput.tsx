@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback, ChangeEvent } from 'react';
-import { TAG_API } from '../lib/api';
-import { TagInfo } from '../types';
-import { splitTags } from '../features/posts/tags';
+import { TAG_API, type TagInfo } from '../../lib/api';
+import { splitTags } from '../../features/posts/tags';
 
 interface TagAutocompleteInputProps {
     value: string;

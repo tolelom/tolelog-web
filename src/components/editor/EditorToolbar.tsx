@@ -1,5 +1,5 @@
 import ImageUploadButton from './ImageUploadButton';
-import type { FormatType } from './editorFormats';
+import type { FormatType } from '../../features/markdown';
 
 interface EditorToolbarProps {
     onFormat: (type: FormatType) => void;

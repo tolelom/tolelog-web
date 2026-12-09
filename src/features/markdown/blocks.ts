@@ -1,10 +1,106 @@
-import type { Block } from '../../types';
+import { parseImageLine } from './imageMarkdown';
+
+export interface HeadingBlock {
+    type: 'heading';
+    level: number;
+    text: string;
+    raw: string;
+}
+
+export interface ParagraphBlock {
+    type: 'paragraph';
+    text: string;
+    raw: string;
+}
+
+export interface CodeBlock {
+    type: 'code';
+    lang: string;
+    code: string;
+    raw: string;
+}
+
+export interface MathBlock {
+    type: 'math_block';
+    expr: string;
+    raw: string;
+}
+
+export interface BlockquoteBlock {
+    type: 'blockquote';
+    text: string;
+    raw: string;
+}
+
+export interface ChecklistItem {
+    checked: boolean;
+    text: string;
+}
+
+export interface ChecklistBlock {
+    type: 'checklist';
+    items: ChecklistItem[];
+    raw: string;
+}
+
+export interface UnorderedListBlock {
+    type: 'unordered_list';
+    items: string[];
+    raw: string;
+}
+
+export interface OrderedListBlock {
+    type: 'ordered_list';
+    items: string[];
+    raw: string;
+}
+
+export interface TableBlock {
+    type: 'table';
+    headers: string[];
+    alignments: string[];
+    rows: string[][];
+    raw: string;
+}
+
+export interface HrBlock {
+    type: 'hr';
+    raw: string;
+}
+
+export interface ImageBlock {
+    type: 'image';
+    alt: string;
+    src: string;
+    width: string | null;
+    raw: string;
+}
+
+export interface FootnoteDefBlock {
+    type: 'footnote_def';
+    id: string;
+    text: string;
+    raw: string;
+}
+
+export type Block =
+    | HeadingBlock
+    | ParagraphBlock
+    | CodeBlock
+    | MathBlock
+    | BlockquoteBlock
+    | ChecklistBlock
+    | UnorderedListBlock
+    | OrderedListBlock
+    | TableBlock
+    | HrBlock
+    | ImageBlock
+    | FootnoteDefBlock;
 
 const FOOTNOTE_DEF_RE = /^\[\^([\w-]+)\]:\s+(.+)$/;
 // 수평선은 같은 문자가 3개 이상이어야 한다 (CommonMark). `-*-` 같은 혼용은 문단이다.
 const HR_RE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const HEADING_RE = /^(#{1,6})\s+(.*)$/;
-const IMAGE_LINE_RE = /^!\[([^\]]*)\]\(([^)]+)\)(\{width=([^}]+)\})?$/;
 const TABLE_DELIMITER_RE = /^\|[\s:-]+\|/;
 const CHECKLIST_RE = /^\s*[-*+]\s+\[[ xX]\]\s/;
 const CHECKLIST_ITEM_RE = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/;
@@ -39,7 +135,7 @@ function isBlockStart(lines: string[], index: number): boolean {
         || isCodeFence(line)
         || HR_RE.test(line)
         || HEADING_RE.test(line)
-        || IMAGE_LINE_RE.test(line.trim())
+        || parseImageLine(line) !== null
         || startsTable(lines, index)
         || isQuoteLine(line)
         || CHECKLIST_RE.test(line)
@@ -133,15 +229,9 @@ export function parseBlocks(text: string): Block[] {
             continue;
         }
 
-        const imgMatch = line.trim().match(IMAGE_LINE_RE);
-        if (imgMatch) {
-            blocks.push({
-                type: 'image',
-                alt: imgMatch[1],
-                src: imgMatch[2],
-                width: imgMatch[4] || null,
-                raw: line,
-            });
+        const image = parseImageLine(line);
+        if (image) {
+            blocks.push({ type: 'image', ...image, raw: line });
             i++;
             continue;
         }

@@ -1,5 +1,10 @@
 import { request } from './client';
-import type { SuccessResponse, ImageUpload, LikeStatus, LikeToggle, TagInfo, TagList } from '../../types';
+import type { SuccessResponse, ImageUpload, LikeStatus, LikeToggle, TagList } from '../../types';
+
+export interface TagInfo {
+    name: string;
+    count: number;
+}
 
 export const IMAGE_API = {
     upload: async (file: File, token: string): Promise<SuccessResponse<ImageUpload>> => {

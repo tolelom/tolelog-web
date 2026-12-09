@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { POST_API } from '../lib/api';
-import type { ServerSaveOptions } from './useAutoSave';
-import type { PostFormData } from '../types';
+import type { PostFormData, ServerSaveOptions } from './useAutoSave';
 
 const UNTITLED = '제목 없음';
 
