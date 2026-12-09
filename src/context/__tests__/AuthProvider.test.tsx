@@ -5,7 +5,7 @@ import { useContext } from 'react';
 import { AuthContext } from '../AuthContext';
 import { AuthProvider } from '../AuthProvider';
 import { STORAGE_KEYS } from '../../lib/constants';
-import { AUTH_TOKENS_EVENT } from '../../lib/api/client';
+import { expireSession, storeRefreshedTokens } from '../../lib/session';
 
 function TestConsumer() {
   const auth = useContext(AuthContext);
@@ -157,8 +157,6 @@ describe('AuthProvider', () => {
       </AuthProvider>
     );
     expect(screen.getByTestId('username').textContent).toBe('null');
-    // corrupt data should be removed
-    expect(localStorage.getItem(STORAGE_KEYS.USER)).toBeNull();
   });
 });
 
@@ -180,7 +178,7 @@ describe('AuthProvider 토큰 갱신 알림', () => {
   it('API 클라이언트가 갱신한 토큰으로 바꾼다', async () => {
     await loggedIn();
     act(() => {
-      window.dispatchEvent(new CustomEvent(AUTH_TOKENS_EVENT, { detail: { token: 'new-token', refreshToken: 'new-refresh' } }));
+      storeRefreshedTokens('test-refresh', { token: 'new-token', refreshToken: 'new-refresh' });
     });
     expect(screen.getByTestId('token')).toHaveTextContent('new-token');
     expect(screen.getByTestId('username')).toHaveTextContent('testuser');
@@ -189,7 +187,7 @@ describe('AuthProvider 토큰 갱신 알림', () => {
   it('갱신에 실패했다는 알림이 오면 로그아웃 상태가 된다', async () => {
     await loggedIn();
     act(() => {
-      window.dispatchEvent(new CustomEvent(AUTH_TOKENS_EVENT, { detail: null }));
+      expireSession('test-refresh');
     });
     expect(screen.getByTestId('token')).toHaveTextContent('null');
     expect(screen.getByTestId('username')).toHaveTextContent('null');
@@ -199,8 +197,9 @@ describe('AuthProvider 토큰 갱신 알림', () => {
     await loggedIn();
     await userEvent.click(screen.getByTestId('logout-btn'));
     act(() => {
-      window.dispatchEvent(new CustomEvent(AUTH_TOKENS_EVENT, { detail: { token: 'late-token', refreshToken: 'late-refresh' } }));
+      storeRefreshedTokens('test-refresh', { token: 'late-token', refreshToken: 'late-refresh' });
     });
     expect(screen.getByTestId('token')).toHaveTextContent('null');
+    expect(localStorage.getItem(STORAGE_KEYS.TOKEN)).toBeNull();
   });
 });

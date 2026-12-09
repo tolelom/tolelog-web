@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AUTH_API, COMMENT_API, IMAGE_API, LIKE_API, POST_API } from '..';
-import { AUTH_TOKENS_EVENT } from '../client';
+import { NO_SESSION, endSession, readSession } from '../../session';
+import { notify } from '../../notify';
 import { STORAGE_KEYS } from '../../constants';
 
 // 백엔드 오류 응답은 { status: 'error', error: <코드>, message: <사용자 문구> } 이다.
@@ -83,9 +84,7 @@ describe('로그인이 필요한 요청의 토큰 갱신', () => {
         expect(retry.body).toBeInstanceOf(FormData);
     });
 
-    it('갱신한 토큰을 앱에 알린다', async () => {
-        const onTokens = vi.fn();
-        window.addEventListener(AUTH_TOKENS_EVENT, onTokens);
+    it('갱신한 토큰을 세션에 저장한다', async () => {
         fetchMock
             .mockResolvedValueOnce(jsonResponse(401, { status: 'error', error: 'unauthorized', message: '' }))
             .mockResolvedValueOnce(jsonResponse(200, refreshed))
@@ -93,22 +92,46 @@ describe('로그인이 필요한 요청의 토큰 갱신', () => {
 
         await LIKE_API.toggle(1, 'old-access');
 
-        window.removeEventListener(AUTH_TOKENS_EVENT, onTokens);
-        expect(onTokens).toHaveBeenCalledTimes(1);
-        expect((onTokens.mock.calls[0][0] as CustomEvent).detail).toEqual({ token: 'new-access', refreshToken: 'new-refresh' });
+        expect(readSession()).toMatchObject({ token: 'new-access', refreshToken: 'new-refresh' });
     });
 
-    it('갱신에 실패하면 로그아웃을 앱에 알린다', async () => {
-        const onTokens = vi.fn();
-        window.addEventListener(AUTH_TOKENS_EVENT, onTokens);
+    it('갱신에 실패하면 세션을 끝낸다', async () => {
         fetchMock
             .mockResolvedValueOnce(jsonResponse(401, { status: 'error', error: 'unauthorized', message: '' }))
             .mockResolvedValueOnce(jsonResponse(401, { status: 'error', error: 'invalid_refresh_token', message: '' }));
 
         await expect(LIKE_API.toggle(1, 'old-access')).rejects.toThrow();
 
-        window.removeEventListener(AUTH_TOKENS_EVENT, onTokens);
-        expect((onTokens.mock.calls[0][0] as CustomEvent).detail).toBeNull();
+        expect(readSession()).toEqual(NO_SESSION);
+    });
+
+    it('갱신하는 사이 로그아웃하면 늦게 온 토큰을 저장하지 않는다', async () => {
+        let finishRefresh: (response: Response) => void = () => {};
+        fetchMock
+            .mockResolvedValueOnce(jsonResponse(401, { status: 'error', error: 'unauthorized', message: '' }))
+            .mockReturnValueOnce(new Promise<Response>(resolve => { finishRefresh = resolve; }));
+
+        const pending = LIKE_API.toggle(1, 'old-access');
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+        endSession();
+        finishRefresh(jsonResponse(200, refreshed));
+
+        await expect(pending).rejects.toThrow();
+        expect(localStorage.getItem(STORAGE_KEYS.TOKEN)).toBeNull();
+        expect(readSession()).toEqual(NO_SESSION);
+    });
+});
+
+describe('로그아웃 요청', () => {
+    it('토큰이 만료됐어도 갱신하지 않고 세션 만료 알림도 띄우지 않는다', async () => {
+        const notifyError = vi.spyOn(notify, 'error');
+        fetchMock.mockResolvedValueOnce(jsonResponse(401, { status: 'error', error: 'unauthorized', message: '' }));
+
+        await AUTH_API.logout(jwt(-60));
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/auth\/logout$/);
+        expect(notifyError).not.toHaveBeenCalled();
     });
 });
 

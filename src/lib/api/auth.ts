@@ -1,4 +1,4 @@
-import { clearStoredSession, request } from './client';
+import { request } from './client';
 import type { SuccessResponse, AuthData, AvatarUpload, User } from '../../types';
 
 export const AUTH_API = {
@@ -18,15 +18,8 @@ export const AUTH_API = {
         });
     },
 
-    // 요청 중에 토큰이 갱신돼 다시 저장됐을 수 있어, 끝난 뒤에 저장소를 비운다.
     logout: async (token: string): Promise<void> => {
-        try {
-            await request('/api/v1/auth/logout', { method: 'POST', auth: 'required', token });
-        } catch {
-            // 서버가 실패해도 이 기기에서는 로그아웃한다.
-        } finally {
-            clearStoredSession();
-        }
+        await request('/api/v1/auth/logout', { method: 'POST', auth: 'optional', token }).catch(() => undefined);
     },
 
     deleteAccount: async (token: string): Promise<void> => {

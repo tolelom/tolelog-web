@@ -1,52 +1,32 @@
-import { API_BASE_URL, STORAGE_KEYS } from '../constants';
+import { API_BASE_URL } from '../constants';
 import { notify } from '../notify';
+import { expireSession, readSession, storeRefreshedTokens } from '../session';
 import type { SuccessResponse, AuthData } from '../../types';
 
 export interface ApiError extends Error {
     status?: number;
 }
 
-// 토큰을 갱신하거나 갱신에 실패하면 이 이벤트로 AuthProvider 에 알린다. detail 이 null 이면 로그아웃이다.
-export const AUTH_TOKENS_EVENT = 'tolelog:auth-tokens';
-
-export interface AuthTokens {
-    token: string;
-    refreshToken: string;
-}
-
 // 만료 직전 토큰을 보내면 서버에 닿을 때 만료될 수 있어 조금 일찍 갱신한다.
 const EXPIRY_MARGIN_SECONDS = 10;
 
-function announceTokens(tokens: AuthTokens | null): void {
-    window.dispatchEvent(new CustomEvent<AuthTokens | null>(AUTH_TOKENS_EVENT, { detail: tokens }));
-}
-
-export function clearStoredSession(): void {
-    localStorage.removeItem(STORAGE_KEYS.TOKEN);
-    localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
-    localStorage.removeItem(STORAGE_KEYS.USER);
-}
-
 async function doRefresh(): Promise<string | null> {
-    const refreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-    if (!refreshToken) return null;
+    const usedRefreshToken = readSession().refreshToken;
+    if (!usedRefreshToken) return null;
 
     try {
         const response = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refresh_token: refreshToken }),
+            body: JSON.stringify({ refresh_token: usedRefreshToken }),
         });
         if (!response.ok) throw new Error(`refresh failed (${response.status})`);
 
         const data: SuccessResponse<AuthData> = await response.json();
-        localStorage.setItem(STORAGE_KEYS.TOKEN, data.data.access_token);
-        localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, data.data.refresh_token);
-        announceTokens({ token: data.data.access_token, refreshToken: data.data.refresh_token });
-        return data.data.access_token;
+        const tokens = { token: data.data.access_token, refreshToken: data.data.refresh_token };
+        return storeRefreshedTokens(usedRefreshToken, tokens) ? tokens.token : null;
     } catch {
-        clearStoredSession();
-        announceTokens(null);
+        expireSession(usedRefreshToken);
         return null;
     }
 }
