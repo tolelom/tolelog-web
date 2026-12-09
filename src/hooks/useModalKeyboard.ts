@@ -1,6 +1,5 @@
 import { useEffect, type RefObject } from 'react';
 
-// Escape 로 닫고, Tab 이 모달 밖으로 나가지 않게 처음·끝에서 돌린다.
 export function useModalKeyboard(
     modalRef: RefObject<HTMLElement | null>,
     onClose: () => void,

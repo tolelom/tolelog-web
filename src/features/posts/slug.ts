@@ -1,5 +1,3 @@
-// 백엔드 internal/permalink/slug.go 의 Slugify 와 같아야 한다. 어긋나면 sitemap(prerender) 주소와
-// 화면이 만드는 주소가 달라 canonical 이 어긋난다.
 
 const SLUG_MAX_RUNES = 60;
 
@@ -23,7 +21,6 @@ export function slugify(title: string): string {
 
     out = out.replace(/-+$/, '');
 
-    // Go 의 rune 처럼 코드 포인트 단위로 자른다(한글·이모지가 반으로 잘리지 않게).
     const runes = Array.from(out);
     if (runes.length > SLUG_MAX_RUNES) {
         out = runes.slice(0, SLUG_MAX_RUNES).join('').replace(/-+$/, '');
@@ -37,7 +34,6 @@ export function postPath(post: { id: number; title: string }): string {
     return `/post/${slug}-${post.id}`;
 }
 
-// "123" 과 "hello-world-123" 을 모두 받는다. 제목이 바뀌어도 옛 주소가 열리도록 id 만 믿는다.
 export function parsePostSlugId(slugAndId: string | undefined): { id: number; slug?: string } | null {
     if (!slugAndId) return null;
     const match = slugAndId.match(/^(?:(.+)-)?(\d+)$/);

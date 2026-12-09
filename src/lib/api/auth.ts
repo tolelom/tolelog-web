@@ -10,7 +10,6 @@ export const AUTH_API = {
         return request('/api/v1/auth/register', { method: 'POST', json: { username, password }, errorMessage: '회원가입에 실패했습니다' });
     },
 
-    // 서버는 다른 기기의 세션을 끊고 이 기기용 새 토큰 쌍을 돌려준다.
     changePassword: async (currentPassword: string, newPassword: string, token: string): Promise<SuccessResponse<AuthData>> => {
         return request('/api/v1/users/password', {
             method: 'PUT', auth: 'required', token, json: { current_password: currentPassword, new_password: newPassword },

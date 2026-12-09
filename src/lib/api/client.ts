@@ -7,7 +7,6 @@ export interface ApiError extends Error {
     status?: number;
 }
 
-// 만료 직전 토큰을 보내면 서버에 닿을 때 만료될 수 있어 조금 일찍 갱신한다.
 const EXPIRY_MARGIN_SECONDS = 10;
 
 async function doRefresh(): Promise<string | null> {
@@ -31,8 +30,6 @@ async function doRefresh(): Promise<string | null> {
     }
 }
 
-// 동시에 여러 요청이 갱신하면 첫 호출에서 받은 새 refresh_token 이 두 번째 호출에서 무효가 된다.
-// 진행 중인 갱신을 공유해 refresh 엔드포인트를 한 번만 부른다.
 let refreshInFlight: Promise<string | null> | null = null;
 
 function refreshAccessToken(): Promise<string | null> {
@@ -55,7 +52,6 @@ function isExpired(token: string): boolean {
     }
 }
 
-// 만료된 토큰은 서버가 익명으로 보거나 401 을 주므로 보내기 전에 갱신한다. 갱신이 안 되면 null.
 async function usableToken(token: string): Promise<string | null> {
     return isExpired(token) ? refreshAccessToken() : token;
 }
@@ -69,7 +65,6 @@ export interface RequestOptions {
     json?: unknown;
     formData?: FormData;
     signal?: AbortSignal;
-    // 서버가 문구를 주지 않을 때 쓸 문구. 뒤에 상태 코드가 붙는다.
     errorMessage?: string;
 }
 

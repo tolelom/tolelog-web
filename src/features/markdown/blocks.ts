@@ -98,7 +98,6 @@ export type Block =
     | FootnoteDefBlock;
 
 const FOOTNOTE_DEF_RE = /^\[\^([\w-]+)\]:\s+(.+)$/;
-// 수평선은 같은 문자가 3개 이상이어야 한다 (CommonMark). `-*-` 같은 혼용은 문단이다.
 const HR_RE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const HEADING_RE = /^(#{1,6})\s+(.*)$/;
 const TABLE_DELIMITER_RE = /^\|[\s:-]+\|/;
@@ -117,7 +116,6 @@ function isTableLine(line: string): boolean {
     return trimmed.startsWith('|') && trimmed.endsWith('|');
 }
 
-// 구분선(| --- |)이 뒤따르지 않는 | 줄은 문단이다.
 function startsTable(lines: string[], index: number): boolean {
     return isTableLine(lines[index])
         && index + 1 < lines.length
@@ -125,8 +123,6 @@ function startsTable(lines: string[], index: number): boolean {
         && TABLE_DELIMITER_RE.test(lines[index + 1].trim());
 }
 
-// parseBlocks 의 블록 디스패치 조건과 정확히 같아야 한다.
-// 어긋나면 문단 fallback 이 한 줄도 소비하지 못해 무한 루프가 된다.
 function isBlockStart(lines: string[], index: number): boolean {
     const line = lines[index];
     return isBlank(line)
@@ -257,7 +253,6 @@ export function parseBlocks(text: string): Block[] {
 
         if (isQuoteLine(line)) {
             const quoteLines: string[] = [];
-            // > 없이 이어지는 줄도 빈 줄이나 제목이 나오기 전까지는 같은 인용문이다(lazy continuation).
             while (i < lines.length && (isQuoteLine(lines[i]) || (!isBlank(lines[i]) && quoteLines.length > 0 && !lines[i].trimStart().startsWith('#')))) {
                 quoteLines.push(lines[i].replace(/^\s*>\s?/, ''));
                 i++;
@@ -309,7 +304,6 @@ export function parseBlocks(text: string): Block[] {
             i++;
         }
         if (paraLines.length === 0) {
-            // isBlockStart 가 위 조건과 어긋났을 때 무한 루프 대신 이 줄을 문단으로 소비한다.
             paraLines.push(line);
             i++;
         }
@@ -349,7 +343,6 @@ function parseList(lines: string[], startIndex: number, type: 'ordered' | 'unord
     while (i < lines.length) {
         const line = lines[i];
         if (isBlank(line)) {
-            // 빈 줄 하나를 사이에 둔 항목은 같은 리스트다.
             if (i + 1 < lines.length && pattern.test(lines[i + 1])) {
                 i++;
                 continue;

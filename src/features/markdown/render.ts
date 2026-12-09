@@ -71,7 +71,7 @@ function renderBlockWithRefs(block: Block, refs: Set<string>): string {
         }
 
         case 'footnote_def':
-            return ''; // 본문 끝의 각주 목록으로 모아 그린다.
+            return '';
 
         default:
             return `<p>${inline((block as Block).raw || '')}</p>`;
@@ -106,10 +106,8 @@ export function renderMarkdown(text: string): string {
             html += '</ol></section>';
         }
 
-        // 위 렌더러는 이스케이프만 하므로 javascript: 링크나 속성 주입은 여기서 걸러진다.
         return DOMPurify.sanitize(html);
     } catch (err) {
-        // 사용자 콘텐츠 탓인 경우가 대부분이라 Sentry 로 보내지 않는다.
         if (typeof console !== 'undefined') console.warn('Markdown rendering error:', err);
         return '<p class="error-preview">마크다운 렌더링 오류</p>';
     }

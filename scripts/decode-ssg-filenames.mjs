@@ -2,8 +2,6 @@ import { readdirSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// vite-react-ssg 는 sitemap 의 퍼센트 인코딩 경로를 그대로 파일 이름으로 쓴다.
-// nginx 는 요청 경로를 디코딩해 파일을 찾으므로, 한글 slug 파일은 디코딩된 이름이어야 서빙된다.
 export function decodeSsgFilenames(dir) {
     let renamed = 0;
     for (const name of readdirSync(dir)) {

@@ -6,7 +6,6 @@ const MAX_PAGES = 50;
 
 let listPromise: Promise<PostListItem[]> | null = null;
 
-// 빌드(prerender) 때 글 상세의 메타 태그를 채울 공개 글 목록. 글 상세 API 는 조회수를 올리므로 목록 API 를 쓴다.
 async function fetchPublicPostList(): Promise<PostListItem[]> {
     const posts: PostListItem[] = [];
     for (let page = 1; page <= MAX_PAGES; page++) {

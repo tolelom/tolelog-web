@@ -8,7 +8,6 @@ import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
 import './App.css';
 
-// SSG 빌드는 페이지마다 이 트리를 다시 렌더하므로 렌더 중에 부수 효과를 두지 않는다.
 export default function Layout() {
     return (
         <HelmetProvider>

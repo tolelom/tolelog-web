@@ -1,4 +1,3 @@
-// VITE_SENTRY_DSN 이 있을 때만 Sentry 를 별도 청크로 불러온다. 없으면 콘솔에만 남긴다.
 
 type CaptureFn = (err: unknown, context?: Record<string, unknown>) => void;
 
@@ -10,7 +9,6 @@ const consoleCapture: CaptureFn = (err, context) => {
 let capture: CaptureFn = consoleCapture;
 let initialized = false;
 
-// Sentry 가 로드되기 전에 난 오류는 콘솔에만 남는다.
 export function initErrorReporting(): void {
     if (initialized) return;
     initialized = true;
@@ -23,7 +21,6 @@ export function initErrorReporting(): void {
             Sentry.init({
                 dsn,
                 environment: import.meta.env.MODE,
-                // 오류만 보낸다. 성능 추적과 세션 리플레이는 끈다.
                 tracesSampleRate: 0,
                 replaysSessionSampleRate: 0,
                 replaysOnErrorSampleRate: 0,
@@ -32,7 +29,7 @@ export function initErrorReporting(): void {
                 Sentry.captureException(err, context ? { extra: context } : undefined);
             };
         })
-        .catch(() => { /* 콘솔 기록을 그대로 쓴다 */ });
+        .catch(() => undefined);
 }
 
 export function captureException(err: unknown, context?: Record<string, unknown>): void {
