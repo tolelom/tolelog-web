@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useCallback, ChangeEvent } from 'react';
 import { TAG_API, type TagInfo } from '../../lib/api';
+import { useBackgroundData, type BackgroundLoad } from '../../hooks/useBackgroundData';
 import { splitTags } from '../../features/posts/tags';
+
+const loadTags: BackgroundLoad<TagInfo[]> = signal => TAG_API.getTags({ signal });
 
 interface TagAutocompleteInputProps {
     value: string;
@@ -8,20 +11,12 @@ interface TagAutocompleteInputProps {
 }
 
 export default function TagAutocompleteInput({ value, onChange }: TagAutocompleteInputProps) {
-    const [allTags, setAllTags] = useState<TagInfo[]>([]);
+    const allTags = useBackgroundData(loadTags, 'tag autocomplete') ?? [];
     const [tagSuggestions, setTagSuggestions] = useState<TagInfo[]>([]);
     const [showDropdown, setShowDropdown] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
     const inputRef = useRef<HTMLInputElement | null>(null);
     const dropdownRef = useRef<HTMLDivElement | null>(null);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        TAG_API.getTags({ signal: controller.signal })
-            .then(res => { if (res.status === 'success') setAllTags(res.data || []); })
-            .catch((err) => console.warn('tag-autocomplete: failed to load:', err));
-        return () => controller.abort();
-    }, []);
 
     const getCurrentTagInput = useCallback((): string => {
         const parts = value.split(',');

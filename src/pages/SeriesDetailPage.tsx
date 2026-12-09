@@ -9,6 +9,7 @@ import { BreadcrumbJsonLd } from '../components/StructuredData';
 import { postPath } from '../features/posts/slug';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { errorMessage } from '../lib/errorMessage';
+import { isAbortError } from '../lib/isAbortError';
 import './SeriesDetailPage.css';
 
 export default function SeriesDetailPage() {
@@ -33,7 +34,7 @@ export default function SeriesDetailPage() {
                 setError('시리즈를 찾을 수 없습니다.');
             }
         } catch (err: unknown) {
-            if (err instanceof Error && err.name === 'AbortError') return;
+            if (isAbortError(err)) return;
             setError(errorMessage(err, '시리즈 로드에 실패했습니다.'));
         } finally {
             setIsLoading(false);

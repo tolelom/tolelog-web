@@ -1,35 +1,27 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState } from 'react';
 import { LIKE_API } from '../lib/api';
+import { useBackgroundData, type BackgroundLoad } from './useBackgroundData';
 import { notify } from '../lib/notify';
 import { errorMessage } from '../lib/errorMessage';
+import type { LikeStatus, LikeToggle } from '../types';
 
 export function useLike(postId: string | undefined, token: string | null, initialLikeCount: number) {
-    const [liked, setLiked] = useState(false);
-    const [likeCount, setLikeCount] = useState(initialLikeCount);
+    const loadStatus = useCallback<BackgroundLoad<LikeStatus>>(
+        signal => postId && token ? LIKE_API.getStatus(postId, { signal, token }) : null,
+        [postId, token],
+    );
+    const status = useBackgroundData(loadStatus, 'like status');
+    const [toggled, setToggled] = useState<LikeToggle | null>(null);
     const [likeLoading, setLikeLoading] = useState(false);
-
-    useEffect(() => {
-        setLikeCount(initialLikeCount);
-    }, [initialLikeCount]);
-
-    useEffect(() => {
-        if (!postId || !token) return;
-        const controller = new AbortController();
-        LIKE_API.getStatus(postId, { signal: controller.signal, token })
-            .then(res => { if (res.data) setLiked(res.data.liked); })
-            .catch((err) => console.warn('like: failed to load status:', err));
-        return () => controller.abort();
-    }, [postId, token]);
+    const liked = toggled?.liked ?? status?.liked ?? false;
+    const likeCount = toggled?.like_count ?? initialLikeCount;
 
     const handleLike = async () => {
         if (!token || !postId || likeLoading) return;
         setLikeLoading(true);
         try {
-            const res = await LIKE_API.toggle(postId, token);
-            if (res.data) {
-                setLiked(res.data.liked);
-                setLikeCount(res.data.like_count);
-            }
+            const response = await LIKE_API.toggle(postId, token);
+            if (response.data) setToggled(response.data);
         } catch (err: unknown) {
             notify.error(errorMessage(err, '좋아요 처리에 실패했습니다.'));
         } finally { setLikeLoading(false); }

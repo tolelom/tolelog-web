@@ -25,6 +25,7 @@ import DeletePostModal from '../components/post/DeletePostModal';
 import { splitTags } from '../features/posts/tags';
 import { firstHttpImage, plainTextExcerpt } from '../features/posts/summary';
 import { errorMessage } from '../lib/errorMessage';
+import { isAbortError } from '../lib/isAbortError';
 import 'highlight.js/styles/atom-one-dark.css';
 import './PostDetailPage.css';
 
@@ -86,7 +87,7 @@ function PostDetail({ numericId }: { numericId: string | undefined }) {
                     setError('글을 찾을 수 없습니다.');
                 }
             } catch (err: unknown) {
-                if (err instanceof Error && err.name === 'AbortError') return;
+                if (isAbortError(err)) return;
                 setError(errorMessage(err, '글 로드에 실패했습니다.'));
             } finally {
                 setIsLoading(false);

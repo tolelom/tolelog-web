@@ -1,27 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState } from 'react';
 import { SERIES_API } from '../lib/api';
+import { useBackgroundData, type BackgroundLoad } from './useBackgroundData';
 import { SeriesNav, SeriesDetail } from '../types';
 
 export function useSeriesNav(postId: string | undefined, token?: string) {
-    const [seriesNav, setSeriesNav] = useState<SeriesNav | null>(null);
+    const loadSeriesNav = useCallback<BackgroundLoad<SeriesNav | null>>(
+        signal => postId ? SERIES_API.getSeriesNav(postId, { signal, token }) : null,
+        [postId, token],
+    );
+    const seriesNav = useBackgroundData(loadSeriesNav, 'series nav');
     const [seriesTocOpen, setSeriesTocOpen] = useState(false);
     const [seriesDetail, setSeriesDetail] = useState<SeriesDetail | null>(null);
-
-    useEffect(() => {
-        if (!postId) return;
-        const controller = new AbortController();
-        SERIES_API.getSeriesNav(postId, { signal: controller.signal, token })
-            .then(res => { if (res.data) setSeriesNav(res.data); else setSeriesNav(null); })
-            .catch((err) => console.warn('series-nav: failed to load:', err));
-        return () => controller.abort();
-    }, [postId, token]);
 
     const toggleSeriesToc = () => {
         const next = !seriesTocOpen;
         setSeriesTocOpen(next);
         if (next && !seriesDetail && seriesNav) {
             SERIES_API.getSeries(seriesNav.series_id, { token })
-                .then(res => { if (res.data) setSeriesDetail(res.data); })
+                .then(response => { if (response.data) setSeriesDetail(response.data); })
                 .catch((err) => console.warn('series-nav: failed to load detail:', err));
         }
     };
