@@ -6,9 +6,10 @@ import { STORAGE_KEYS } from '../lib/constants';
 import { invalidatePostCaches } from '../lib/api/cache';
 import { errorMessage } from '../lib/errorMessage';
 import { postLimitError } from '../features/posts/validation';
-import { useAutoSave, readStoredDraft, type SaveStatus, type PostFormData, type DraftData } from '../hooks/useAutoSave';
+import { useAutoSave, readStoredDraft, type PostFormData, type DraftData } from '../hooks/useAutoSave';
 import { useToast } from '../hooks/useToast';
 import { useReturnFocus } from '../hooks/useReturnFocus';
+import { useLeaveWarning } from '../hooks/useLeaveWarning';
 import { useViewer } from '../hooks/useViewer';
 import { useServerDraft } from '../hooks/useServerDraft';
 import { useBackgroundData, type BackgroundLoad } from '../hooks/useBackgroundData';
@@ -17,9 +18,11 @@ import PageMeta from '../components/PageMeta';
 import { postPath } from '../features/posts/slug';
 import BlockEditor, { type BlockEditorHandle, type InsertImage } from '../components/editor/BlockEditor';
 import TagAutocompleteInput from '../components/editor/TagAutocompleteInput';
+import EditorActions from '../components/editor/EditorActions';
 import EditorToolbar from '../components/editor/EditorToolbar';
 import PreviewModal from '../components/editor/PreviewModal';
 import DraftRestorePrompt from '../components/editor/DraftRestorePrompt';
+import SeriesSelect from '../components/editor/SeriesSelect';
 import { FORMAT_MARKS, type FormatType } from '../features/markdown';
 import type { ApiError } from '../lib/api/client';
 import type { Post, Series } from '../types';
@@ -29,12 +32,6 @@ import './EditorPage.css';
 const EMPTY_FORM: PostFormData = { title: '', content: '', is_public: true, tags: '' };
 const NAVIGATE_AFTER_SAVE_MS = 800;
 const UNTITLED = '제목 없음';
-
-const SAVE_STATUS_VIEW: Record<SaveStatus, { className: string; label: string }> = {
-    saving: { className: 'saving', label: '저장 중...' },
-    saved: { className: 'saved', label: '✓ 저장됨' },
-    error: { className: 'error', label: '✗ 저장 실패' },
-};
 
 export default function EditorPage() {
     const { postId } = useParams<{ postId: string }>();
@@ -75,15 +72,7 @@ function PostEditor({ postId }: { postId: string | undefined }) {
 
     const { saveStatus, loadDraft, clearDraft, getFormattedSaveTime } = useAutoSave(formData, draftKey, serverSaveOptions, baseline);
 
-    useEffect(() => {
-        const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-            if (formData.title || formData.content) {
-                event.preventDefault();
-            }
-        };
-        window.addEventListener('beforeunload', warnBeforeLeaving);
-        return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
-    }, [formData.title, formData.content]);
+    useLeaveWarning(!!(formData.title || formData.content));
 
     useEffect(() => {
         if (!postId) return;
@@ -286,18 +275,7 @@ function PostEditor({ postId }: { postId: string | undefined }) {
                 />
 
                 {userSeries.length > 0 && (
-                    <div className="series-section">
-                        <select
-                            className="series-select"
-                            value={selectedSeriesId}
-                            onChange={(event) => setSelectedSeriesId(event.target.value)}
-                        >
-                            <option value="">시리즈 없음</option>
-                            {userSeries.map(series => (
-                                <option key={series.id} value={String(series.id)}>{series.title}</option>
-                            ))}
-                        </select>
-                    </div>
+                    <SeriesSelect seriesList={userSeries} selectedId={selectedSeriesId} onSelect={setSelectedSeriesId} />
                 )}
 
                 <EditorToolbar
@@ -315,66 +293,17 @@ function PostEditor({ postId }: { postId: string | undefined }) {
                     token={token}
                 />
 
-                <div className="button-section">
-                    <div className="left-content">
-                        <label className="toggle-switch">
-                            <input
-                                type="checkbox"
-                                name="is_public"
-                                checked={formData.is_public}
-                                onChange={handleChange}
-                            />
-                            <span className="toggle-slider"></span>
-                            <span className="toggle-label">
-                                {formData.is_public ? '공개' : '비공개'}
-                            </span>
-                        </label>
-                        <div className="save-indicator">
-                            <span className={`save-status ${SAVE_STATUS_VIEW[saveStatus].className}`}>
-                                {SAVE_STATUS_VIEW[saveStatus].label}
-                            </span>
-                        </div>
-                    </div>
-                    <div className="button-group">
-                        <button
-                            type="button"
-                            className="cancel-button"
-                            onClick={handleCancel}
-                            disabled={isSaving}
-                        >
-                            취소
-                        </button>
-                        {isEditingDraft ? (
-                            <>
-                                <button
-                                    type="button"
-                                    className="cancel-button"
-                                    onClick={handleSaveDraft}
-                                    disabled={isSaving}
-                                >
-                                    임시저장
-                                </button>
-                                <button
-                                    type="button"
-                                    className="save-button"
-                                    onClick={handleSave}
-                                    disabled={isSaving}
-                                >
-                                    발행
-                                </button>
-                            </>
-                        ) : (
-                            <button
-                                type="button"
-                                className="save-button"
-                                onClick={handleSave}
-                                disabled={isSaving}
-                            >
-                                {isSaving ? (isEditMode ? '수정 중...' : '저장 중...') : (isEditMode ? '수정 완료' : '글 발행')}
-                            </button>
-                        )}
-                    </div>
-                </div>
+                <EditorActions
+                    isPublic={formData.is_public}
+                    saveStatus={saveStatus}
+                    isSaving={isSaving}
+                    isEditMode={isEditMode}
+                    isEditingDraft={isEditingDraft}
+                    onChange={handleChange}
+                    onCancel={handleCancel}
+                    onSave={handleSave}
+                    onSaveDraft={handleSaveDraft}
+                />
             </form>
 
             {showPreview && (
