@@ -1,23 +1,26 @@
-import { Link, useSearchParams } from 'react-router-dom';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useEffect, useCallback } from 'react';
 import { POST_API, SERIES_API, TAG_API, USER_API, type TagInfo } from '../lib/api';
 import { BLOG_OWNER_ID } from '../lib/constants';
-import { resolveAssetUrl } from '../lib/assetUrl';
 import { cachedFetch } from '../lib/api/cache';
-import { charCount, SEARCH_QUERY_MAX, SEARCH_QUERY_MIN } from '../lib/api/limits';
 import type { PostListWithPagination, Series, User } from '../types';
 import PageMeta from '../components/PageMeta';
 import Pager from '../components/Pager';
+import ActiveFilter from '../components/home/ActiveFilter';
 import HomePostCard from '../components/home/HomePostCard';
+import HomePostListSkeleton from '../components/home/HomePostListSkeleton';
+import HomeProfile from '../components/home/HomeProfile';
+import HomeSearch from '../components/home/HomeSearch';
+import HomeSeries from '../components/home/HomeSeries';
+import PopularTags from '../components/home/PopularTags';
 import { listSearchParams, parsePageParam, parsePostListPage } from '../features/posts/list';
 import { BlogJsonLd } from '../components/StructuredData';
-import { useLatestRef } from '../hooks/useLatestRef';
+import { useSearchInput } from '../hooks/useSearchInput';
 import { useBackgroundData, type BackgroundLoad } from '../hooks/useBackgroundData';
 import { useRemoteData, type RemoteLoad } from '../hooks/useRemoteData';
 import './HomePage.css';
 
 const PAGE_SIZE = 10;
-const SEARCH_DEBOUNCE_MS = 300;
 const POPULAR_TAG_COUNT = 15;
 
 const loadOwnerProfile: BackgroundLoad<User> = signal => USER_API.getProfile(BLOG_OWNER_ID, { signal });
@@ -28,24 +31,7 @@ export default function HomePage() {
     const page = parsePageParam(searchParams.get('page'));
     const tag: string = searchParams.get('tag') || '';
     const searchQuery: string = searchParams.get('q') || '';
-    const [searchInput, setSearchInput] = useState(searchQuery);
-
-    const metaTitle = searchQuery
-        ? `"${searchQuery}" 검색 결과`
-        : tag
-        ? `태그: ${tag}`
-        : undefined;
-    const metaDescription = searchQuery
-        ? `"${searchQuery}"에 대한 글 검색 결과 — Tolelog`
-        : tag
-        ? `"${tag}" 태그가 달린 글 모음 — Tolelog`
-        : undefined;
-    const canonicalPath = tag
-        ? `/?tag=${encodeURIComponent(tag)}`
-        : page > 1
-        ? `/?page=${page}`
-        : '/';
-    const noindex = !!searchQuery;
+    const { searchInput, setSearchInput, clearSearch } = useSearchInput(searchQuery, setSearchParams);
 
     const isPlainHome = page === 1 && !tag && !searchQuery;
 
@@ -56,52 +42,6 @@ export default function HomePage() {
     const seriesList = useBackgroundData(loadSeries, 'home series') ?? [];
     const ownerProfile = useBackgroundData(loadOwnerProfile, 'home profile');
     const popularTags = (useBackgroundData(loadTags, 'home tags') ?? []).slice(0, POPULAR_TAG_COUNT);
-
-    const trimmedSearch = searchInput.trim();
-    const queryFromInputRef = useRef(searchQuery);
-    const searchLength = charCount(trimmedSearch);
-    const searchTooShort = searchLength > 0 && searchLength < SEARCH_QUERY_MIN;
-    const searchTooLong = searchLength > SEARCH_QUERY_MAX;
-
-    const searchQueryRef = useLatestRef(searchQuery);
-
-    useEffect(() => {
-        const length = charCount(trimmedSearch);
-        if (length > SEARCH_QUERY_MAX) return;
-        const timer = setTimeout(() => {
-            const nextQuery = length >= SEARCH_QUERY_MIN ? trimmedSearch : '';
-            if (nextQuery !== searchQueryRef.current) {
-                queryFromInputRef.current = nextQuery;
-                setSearchParams(previous => {
-                    const next = new URLSearchParams(previous);
-                    if (nextQuery) {
-                        next.set('q', nextQuery);
-                    } else {
-                        next.delete('q');
-                    }
-                    next.delete('page');
-                    return next;
-                });
-            }
-        }, SEARCH_DEBOUNCE_MS);
-        return () => clearTimeout(timer);
-    }, [trimmedSearch, setSearchParams, searchQueryRef]);
-
-    useEffect(() => {
-        if (searchQuery === queryFromInputRef.current) return;
-        queryFromInputRef.current = searchQuery;
-        setSearchInput(searchQuery);
-    }, [searchQuery]);
-
-    const clearSearch = () => {
-        setSearchInput('');
-        setSearchParams(previous => {
-            const next = new URLSearchParams(previous);
-            next.delete('q');
-            next.delete('page');
-            return next;
-        });
-    };
 
     const loadPosts = useCallback<RemoteLoad<PostListWithPagination>>(
         signal => searchQuery
@@ -121,107 +61,20 @@ export default function HomePage() {
 
     return (
         <div className="home-page">
-            <PageMeta
-                title={metaTitle}
-                description={metaDescription}
-                canonical={canonicalPath}
-                noindex={noindex}
-            />
+            <PageMeta {...listMeta(page, tag, searchQuery)} />
             {isPlainHome && <BlogJsonLd />}
-            {ownerProfile && (
-                <div className="home-profile">
-                    {ownerProfile.avatar_url ? (
-                        <img
-                            src={resolveAssetUrl(ownerProfile.avatar_url)}
-                            alt={ownerProfile.username}
-                            className="home-profile-avatar"
-                        />
-                    ) : (
-                        <div className="home-profile-avatar-fallback">
-                            {ownerProfile.username.charAt(0).toUpperCase()}
-                        </div>
-                    )}
-                    <div className="home-profile-info">
-                        <Link to={`/user/${ownerProfile.id}`} className="home-profile-name">
-                            {ownerProfile.username}
-                        </Link>
-                        <div className="home-profile-stats">
-                            {seriesList.length > 0 && (
-                                <span>시리즈 <span className="home-profile-stat-value">{seriesList.length}</span></span>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )}
+            {ownerProfile && <HomeProfile profile={ownerProfile} seriesCount={seriesList.length} />}
 
             {popularTags.length > 0 && !tag && !searchQuery && (
-                <div className="home-popular-tags">
-                    <h2 className="home-popular-tags-heading">인기 태그</h2>
-                    <div className="home-popular-tags-list">
-                        {popularTags.map(popularTag => (
-                            <button
-                                key={popularTag.name}
-                                type="button"
-                                className="home-popular-tag"
-                                onClick={() => setSearchParams({ tag: popularTag.name })}
-                                aria-label={`${popularTag.name} 태그로 필터링 (${popularTag.count}개)`}
-                            >
-                                {popularTag.name} <span className="home-popular-tag-count">{popularTag.count}</span>
-                            </button>
-                        ))}
-                    </div>
-                </div>
+                <PopularTags tags={popularTags} onSelect={selected => setSearchParams({ tag: selected })} />
             )}
 
-            <div className="home-search">
-                <input
-                    type="text"
-                    className="home-search-input"
-                    placeholder="글 검색..."
-                    value={searchInput}
-                    onChange={(event) => setSearchInput(event.target.value)}
-                />
-                {searchTooShort && (
-                    <p className="home-search-hint">두 글자 이상 입력해 주세요.</p>
-                )}
-                {searchTooLong && (
-                    <p className="home-search-hint">{SEARCH_QUERY_MAX}자 이하로 입력해 주세요.</p>
-                )}
-                {searchInput && (
-                    <button className="home-search-clear" onClick={clearSearch} aria-label="검색어 지우기">×</button>
-                )}
-            </div>
+            <HomeSearch value={searchInput} onChange={setSearchInput} onClear={clearSearch} />
 
-            {seriesList.length > 0 && (
-                <div className="home-series-section">
-                    <h2 className="home-series-heading">시리즈</h2>
-                    <div className="home-series-list">
-                        {seriesList.map(series => (
-                            <Link key={series.id} to={`/series/${series.id}`} className="home-series-card">
-                                <span className="home-series-title">{series.title}</span>
-                                <span className="home-series-count">{series.post_count}편</span>
-                            </Link>
-                        ))}
-                    </div>
-                </div>
-            )}
+            {seriesList.length > 0 && <HomeSeries seriesList={seriesList} />}
 
             <div className="home-post-list">
-                {loading && (
-                    <div className="home-skeleton-list">
-                        {Array.from({ length: 4 }).map((_, index) => (
-                            <div key={index} className="skeleton-card">
-                                <div className="skeleton skeleton-text-lg skeleton-w-70p" />
-                                <div className="skeleton-meta-row">
-                                    <div className="skeleton skeleton-text-sm skeleton-w-60" />
-                                    <div className="skeleton skeleton-text-sm skeleton-w-80" />
-                                </div>
-                                <div className="skeleton skeleton-text skeleton-w-full" />
-                                <div className="skeleton skeleton-text skeleton-w-60p" />
-                            </div>
-                        ))}
-                    </div>
-                )}
+                {loading && <HomePostListSkeleton />}
 
                 {error && (
                     <div className="home-status home-error">
@@ -234,23 +87,12 @@ export default function HomePage() {
 
                 {!loading && !error && posts.length === 0 && (
                     <div className="home-status">
-                        <p>{searchQuery ? `'${searchQuery}' 검색 결과가 없습니다.` : tag ? `'${tag}' 태그가 포함된 글이 없습니다.` : '아직 작성된 글이 없습니다.'}</p>
+                        <p>{emptyListMessage(tag, searchQuery)}</p>
                     </div>
                 )}
 
-                {searchQuery && (
-                    <div className="home-tag-filter">
-                        <span>검색: <strong>{searchQuery}</strong></span>
-                        <button className="home-tag-clear" onClick={clearSearch}>×</button>
-                    </div>
-                )}
-
-                {tag && (
-                    <div className="home-tag-filter">
-                        <span>태그: <strong>{tag}</strong></span>
-                        <button className="home-tag-clear" onClick={() => setSearchParams({})}>×</button>
-                    </div>
-                )}
+                {searchQuery && <ActiveFilter label="검색" value={searchQuery} onClear={clearSearch} />}
+                {tag && <ActiveFilter label="태그" value={tag} onClear={() => setSearchParams({})} />}
 
                 {!loading && !error && posts.map(post => (
                     <HomePostCard
@@ -274,4 +116,31 @@ export default function HomePage() {
             </div>
         </div>
     );
+}
+
+function listMeta(page: number, tag: string, searchQuery: string) {
+    const canonical = listCanonical(page, tag);
+    if (searchQuery) {
+        return {
+            title: `"${searchQuery}" 검색 결과`,
+            description: `"${searchQuery}"에 대한 글 검색 결과 — Tolelog`,
+            canonical,
+            noindex: true,
+        };
+    }
+    if (tag) {
+        return { title: `태그: ${tag}`, description: `"${tag}" 태그가 달린 글 모음 — Tolelog`, canonical, noindex: false };
+    }
+    return { canonical, noindex: false };
+}
+
+function listCanonical(page: number, tag: string): string {
+    if (tag) return `/?tag=${encodeURIComponent(tag)}`;
+    return page > 1 ? `/?page=${page}` : '/';
+}
+
+function emptyListMessage(tag: string, searchQuery: string): string {
+    if (searchQuery) return `'${searchQuery}' 검색 결과가 없습니다.`;
+    if (tag) return `'${tag}' 태그가 포함된 글이 없습니다.`;
+    return '아직 작성된 글이 없습니다.';
 }

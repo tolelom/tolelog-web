@@ -1,19 +1,22 @@
-import { useState, useContext, useMemo, useRef, useCallback, ChangeEvent } from 'react';
+import { useState, useContext, useMemo, useCallback } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { USER_API, POST_API, SERIES_API } from '../lib/api';
-import { validateImageFile, compressImage } from '../features/images/imageUpload';
 import { resolveAssetUrl } from '../lib/assetUrl';
 import PageMeta from '../components/PageMeta';
-import { notify as toast } from '../lib/notify';
 import type { User, PostListWithPagination, Series } from '../types';
 import { listSearchParams, parsePageParam, parsePostListPage } from '../features/posts/list';
 import { splitTags } from '../features/posts/tags';
+import ProfileAvatar from '../components/profile/ProfileAvatar';
+import ProfileSkeleton from '../components/profile/ProfileSkeleton';
+import ProfileStats from '../components/profile/ProfileStats';
+import ProfileTabs, { type ProfileTabName } from '../components/profile/ProfileTabs';
+import ProfileTagCloud from '../components/profile/ProfileTagCloud';
 import ProfileSeriesSection from '../components/profile/ProfileSeriesSection';
 import ProfilePostList from '../components/profile/ProfilePostList';
+import { useAvatarUpload } from '../hooks/useAvatarUpload';
 import { useViewer } from '../hooks/useViewer';
 import { useRemoteData, type RemoteLoad } from '../hooks/useRemoteData';
-import { errorMessage } from '../lib/errorMessage';
 import './UserProfilePage.css';
 
 const PAGE_SIZE = 10;
@@ -32,10 +35,7 @@ export default function UserProfilePage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const page = parsePageParam(searchParams.get('page'));
     const tag: string = searchParams.get('tag') || '';
-    const [avatarUploading, setAvatarUploading] = useState<boolean>(false);
-    const [avatarError, setAvatarError] = useState<string>('');
-    const [activeTab, setActiveTab] = useState<'posts' | 'series'>('posts');
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const [activeTab, setActiveTab] = useState<ProfileTabName>('posts');
 
     const loadProfile = useCallback<RemoteLoad<User>>(
         signal => userId && ready ? USER_API.getProfile(userId, { signal }) : null,
@@ -52,6 +52,11 @@ export default function UserProfilePage() {
     const profileData = useRemoteData(loadProfile, '프로필을 불러오지 못했습니다.');
     const postData = useRemoteData(loadPosts, '글 목록을 불러오지 못했습니다.');
     const seriesData = useRemoteData(loadSeries, '시리즈를 불러오지 못했습니다.');
+
+    const avatar = useAvatarUpload(token, avatarUrl => {
+        profileData.setData(previous => previous ? { ...previous, avatar_url: avatarUrl } : previous);
+        setGlobalAvatarUrl(avatarUrl);
+    });
 
     const profile = profileData.data;
     const seriesList = seriesData.data ?? [];
@@ -78,43 +83,6 @@ export default function UserProfilePage() {
         return Object.entries(counts).sort((first, second) => second[1] - first[1]);
     }, [posts]);
 
-    const handleAvatarClick = () => {
-        if (isOwner && fileInputRef.current) {
-            fileInputRef.current.click();
-        }
-    };
-
-    const handleAvatarChange = async (event: ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
-        if (!file || !token) return;
-
-        const validation = validateImageFile(file);
-        if (!validation.valid) {
-            const message = validation.error || '유효하지 않은 이미지입니다.';
-            setAvatarError(message);
-            toast.error(message);
-            return;
-        }
-
-        setAvatarUploading(true);
-        setAvatarError('');
-        try {
-            const compressed = await compressImage(file);
-            const result = await USER_API.uploadAvatar(compressed, token);
-            const newAvatarUrl: string = result.data.avatar_url;
-            profileData.setData(previous => previous ? { ...previous, avatar_url: newAvatarUrl } : previous);
-            setGlobalAvatarUrl(newAvatarUrl);
-            toast.success('프로필 이미지를 변경했습니다.');
-        } catch (err: unknown) {
-            const message = errorMessage(err, '프로필 이미지 업로드에 실패했습니다');
-            setAvatarError(message);
-            toast.error(message);
-        } finally {
-            setAvatarUploading(false);
-            event.target.value = '';
-        }
-    };
-
     const handlePrevPage = useCallback(() => {
         setSearchParams(listSearchParams(page - 1, { tag }));
     }, [page, tag, setSearchParams]);
@@ -131,32 +99,7 @@ export default function UserProfilePage() {
         setSearchParams({});
     }, [setSearchParams]);
 
-    if (loading) {
-        return (
-            <div className="profile-page">
-                <div className="profile-info">
-                    <div className="skeleton skeleton-circle skeleton-h-80 skeleton-mx-auto skeleton-mb-16" />
-                    <div className="skeleton skeleton-text-lg skeleton-w-120 skeleton-mx-auto skeleton-mb-16" />
-                    <div className="skeleton-stats-row">
-                        <div className="skeleton skeleton-w-40 skeleton-h-28" />
-                        <div className="skeleton skeleton-w-40 skeleton-h-28" />
-                    </div>
-                </div>
-                <div className="skeleton-list">
-                    {Array.from({ length: 3 }).map((_, index) => (
-                        <div key={index} className="skeleton-card">
-                            <div className="skeleton skeleton-text-lg skeleton-w-65p" />
-                            <div className="skeleton-meta-row">
-                                <div className="skeleton skeleton-text-sm skeleton-w-70" />
-                                <div className="skeleton skeleton-text-sm skeleton-w-50" />
-                            </div>
-                            <div className="skeleton skeleton-text skeleton-w-90p" />
-                        </div>
-                    ))}
-                </div>
-            </div>
-        );
-    }
+    if (loading) return <ProfileSkeleton />;
 
     if (error) {
         return (
@@ -189,89 +132,23 @@ export default function UserProfilePage() {
             )}
             {profile && (
                 <div className="profile-info">
-                    <div
-                        className={`profile-avatar${isOwner ? ' profile-avatar-editable' : ''}`}
-                        onClick={handleAvatarClick}
-                        role={isOwner ? 'button' : undefined}
-                        tabIndex={isOwner ? 0 : undefined}
-                        aria-label={isOwner ? '프로필 사진 변경' : undefined}
-                        onKeyDown={isOwner ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleAvatarClick(); } } : undefined}
-                    >
-                        {profile.avatar_url ? (
-                            <img
-                                src={resolveAssetUrl(profile.avatar_url)}
-                                alt={profile.username}
-                                className="profile-avatar-img"
-                            />
-                        ) : (
-                            profile.username.charAt(0).toUpperCase()
-                        )}
-                        {isOwner && (
-                            <div className="profile-avatar-overlay">
-                                {avatarUploading ? '...' : '변경'}
-                            </div>
-                        )}
-                        {isOwner && (
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept="image/jpeg,image/png,image/gif,image/webp"
-                                onChange={handleAvatarChange}
-                                style={{ display: 'none' }}
-                            />
-                        )}
-                    </div>
+                    <ProfileAvatar
+                        profile={profile}
+                        editable={isOwner}
+                        uploading={avatar.uploading}
+                        onFileChange={avatar.handleFileChange}
+                    />
                     <h1 className="profile-username">{profile.username}</h1>
-                    {avatarError && <p className="profile-avatar-error">{avatarError}</p>}
-                    <div className="profile-stats">
-                        <div className="profile-stat-item">
-                            <span className="profile-stat-value">{totalPosts}</span>
-                            <span className="profile-stat-label">글</span>
-                        </div>
-                        <div className="profile-stat-item">
-                            <span className="profile-stat-value">{getMemberDays(profile.created_at)}</span>
-                            <span className="profile-stat-label">일째</span>
-                        </div>
-                        <div className="profile-stat-item">
-                            <span className="profile-stat-value">{seriesList.length}</span>
-                            <span className="profile-stat-label">시리즈</span>
-                        </div>
-                    </div>
+                    {avatar.error && <p className="profile-avatar-error">{avatar.error}</p>}
+                    <ProfileStats postCount={totalPosts} memberDays={getMemberDays(profile.created_at)} seriesCount={seriesList.length} />
                 </div>
             )}
 
             {pageTagCounts.length > 0 && !tag && (
-                <div className="profile-tag-cloud">
-                    <h3 className="profile-tag-cloud-title">태그</h3>
-                    <div className="profile-tag-cloud-list">
-                        {pageTagCounts.map(([tagName, count]) => (
-                            <button
-                                key={tagName}
-                                type="button"
-                                className="tag-chip tag-chip-btn"
-                                onClick={() => setSearchParams({ tag: tagName })}
-                            >
-                                {tagName} <span className="tag-count">{count}</span>
-                            </button>
-                        ))}
-                    </div>
-                </div>
+                <ProfileTagCloud tagCounts={pageTagCounts} onSelect={selected => setSearchParams({ tag: selected })} />
             )}
 
-            <div className="profile-tabs">
-                <button
-                    className={`profile-tab${activeTab === 'posts' ? ' profile-tab-active' : ''}`}
-                    onClick={() => setActiveTab('posts')}
-                >
-                    글 {totalPosts > 0 && <span className="profile-tab-count">{totalPosts}</span>}
-                </button>
-                <button
-                    className={`profile-tab${activeTab === 'series' ? ' profile-tab-active' : ''}`}
-                    onClick={() => setActiveTab('series')}
-                >
-                    시리즈 {seriesList.length > 0 && <span className="profile-tab-count">{seriesList.length}</span>}
-                </button>
-            </div>
+            <ProfileTabs active={activeTab} postCount={totalPosts} seriesCount={seriesList.length} onSelect={setActiveTab} />
 
             {activeTab === 'series' && (
                 <ProfileSeriesSection
